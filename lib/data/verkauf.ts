@@ -1,4 +1,5 @@
 import { createCrud } from "@/lib/data/crud";
+import { ladeAlleSeiten } from "@/lib/data/pagination";
 import { getCurrentProfilId } from "@/lib/data/session";
 import {
 	preisGesamt,
@@ -103,15 +104,20 @@ export async function getVerkaeufeMitDetails(
 	saisonId: string,
 ): Promise<VerkaufMitDetails[]> {
 	const supabase = await createClient();
-	const { data, error } = await supabase
-		.from(TABLE)
-		.select(
-			"*, stand:tb_stand(*), verkaeufer:tb_profil(*), reservierung:tb_reservierung(*, kunde:tb_kunde(*)), positionen:tb_position(*, produkt:tb_produkt(*))",
-		)
-		.eq("saison_id", saisonId)
-		.order("verkauft_am", { ascending: false });
-	if (error) {
-		throw new Error(`Verkäufe konnten nicht geladen werden: ${error.message}`);
-	}
-	return (data ?? []) as VerkaufMitDetails[];
+	// `id` als zweites Sortierkriterium: stabile Seiten über den 1000er-Block
+	// hinaus (viele Verkäufe im selben Zeitstempel sind möglich).
+	const zeilen = await ladeAlleSeiten(
+		(von, bis) =>
+			supabase
+				.from(TABLE)
+				.select(
+					"*, stand:tb_stand(*), verkaeufer:tb_profil(*), reservierung:tb_reservierung(*, kunde:tb_kunde(*)), positionen:tb_position(*, produkt:tb_produkt(*))",
+				)
+				.eq("saison_id", saisonId)
+				.order("verkauft_am", { ascending: false })
+				.order("id")
+				.range(von, bis),
+		"Verkäufe konnten nicht geladen werden",
+	);
+	return zeilen as VerkaufMitDetails[];
 }
