@@ -1,6 +1,12 @@
 "use client";
 
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { DatePicker } from "@/components/date-picker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -83,16 +89,25 @@ export function ReservierungForm({
 	// gesehene Stand wird gemerkt, erst die nächste Antwort zeigt sie wieder
 	// (sonst blitzte der alte Fehler während der laufenden Action auf).
 	const [gesehenerStand, setGesehenerStand] = useState(state);
+	// Datum, mit dem die laufende Action gestartet wurde: ändert der Nutzer es
+	// währenddessen, gehört der zurückkommende Datumsfehler zu einer Auswahl,
+	// die es nicht mehr gibt.
+	const datumBeimAbsenden = useRef(datum);
 
 	// Nach der ersten Berührung gilt die lokale Leer-Prüfung; Server-Fehler
 	// bleiben sonst sichtbar, auch wenn bereits ein Datum gewählt ist.
 	const serverDatumFehler =
-		state === gesehenerStand ? undefined : state.errors?.geplantes_datum?.[0];
+		state === gesehenerStand || datum !== datumBeimAbsenden.current
+			? undefined
+			: state.errors?.geplantes_datum?.[0];
 	const datumFehler =
 		datumBeruehrt && !datum ? "Datum ist erforderlich." : serverDatumFehler;
 	// Inline angelegte Kunden sofort anbieten (RSC-Refresh erreicht diesen Dialog nicht).
 	const [kundenLokal, setKundenLokal] = useState(kunden);
 	const [panelOffen, setPanelOffen] = useState(false);
+	// Stand beim Öffnen des Panels: nur Fehler einer späteren Antwort gehören
+	// zum Inline-Formular, frühere gelten einem anderen (alten) Kunden.
+	const [panelStand, setPanelStand] = useState(state);
 	// Inline-Kundenanlage und Reservierungs-Submit schließen sich aus: sonst
 	// laufen zwei Server-Actions gleichzeitig und legen den Kunden doppelt an.
 	const [kundeWirdAngelegt, setKundeWirdAngelegt] = useState(false);
@@ -119,7 +134,14 @@ export function ReservierungForm({
 	}, [state.kunde, kundeAngelegt]);
 
 	return (
-		<form {...formProps} className="flex flex-col gap-4">
+		<form
+			{...formProps}
+			onSubmit={(event) => {
+				datumBeimAbsenden.current = datum;
+				formProps.onSubmit(event);
+			}}
+			className="flex flex-col gap-4"
+		>
 			<input type="hidden" name="saison_id" value={saisonId} />
 			{mode === "edit" && (
 				<input type="hidden" name="id" defaultValue={reservierung?.id} />
@@ -145,9 +167,10 @@ export function ReservierungForm({
 						<div className="animate-aufdecken grid">
 							<div className="min-h-0 overflow-clip">
 								<NeuerKundeInline
-									// Alte Fehler gelten nur für das Formular, das sie ausgelöst
-									// hat; nach einer Kundenwahl ist das Panel ein neuer Kunde.
-									serverFehler={kundeId ? undefined : state.errors}
+									// Nur Fehler aus einem Submit mit offenem Panel zeigen: ein
+									// gewählter Kunde ändert daran nichts (neuer_kunde=1 legt
+									// trotzdem neu an), alte Fehler bleiben ausgeblendet.
+									serverFehler={state === panelStand ? undefined : state.errors}
 									reservierungLaeuft={isPending}
 									onPendingChange={setKundeWirdAngelegt}
 									onCreated={kundeAngelegt}
@@ -161,7 +184,10 @@ export function ReservierungForm({
 							kunden={kundenLokal}
 							value={kundeId}
 							onChange={setKundeId}
-							onAnlegen={() => setPanelOffen(true)}
+							onAnlegen={() => {
+								setPanelStand(state);
+								setPanelOffen(true);
+							}}
 							invalid={!!kundeFehler}
 						/>
 					)}

@@ -22,13 +22,18 @@ vi.mock("@/components/ui/calendar", () => ({
 		onSelect: (value: Date | undefined) => void;
 		disabled?: { before: Date };
 	}) => (
-		<button
-			type="button"
-			data-gesperrt={disabled?.before ? "ja" : "nein"}
-			onClick={() => onSelect(new Date("2026-06-15"))}
-		>
-			Pick date
-		</button>
+		<>
+			<button
+				type="button"
+				data-gesperrt={disabled?.before ? "ja" : "nein"}
+				onClick={() => onSelect(new Date("2026-06-15"))}
+			>
+				Pick date
+			</button>
+			<button type="button" onClick={() => onSelect(new Date(2026, 5, 20))}>
+				Pick other date
+			</button>
+		</>
 	),
 }));
 vi.mock("@/components/ui/select", async () => {
@@ -370,6 +375,61 @@ describe("ReservierungForm", () => {
 
 		await waitFor(() => {
 			expect(screen.getByText("Ungültiges Datum")).toBeInTheDocument();
+		});
+	});
+
+	it("verwirft einen Datumsfehler, wenn das Datum während der Action geändert wird", async () => {
+		const laufend = Promise.withResolvers<never>();
+		vi.mocked(createReservierungAction).mockReturnValueOnce(
+			laufend.promise as never,
+		);
+		renderForm();
+
+		fireEvent.click(screen.getByRole("button", { name: "Pick date" }));
+		submitForm();
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "Speichern…" }),
+			).toBeInTheDocument();
+		});
+
+		// Anderes Datum, während die Action noch läuft.
+		fireEvent.click(screen.getByRole("button", { name: "Pick other date" }));
+
+		laufend.resolve({
+			errors: { geplantes_datum: ["Ungültiges Datum"] },
+		} as never);
+
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "Reservierung anlegen" }),
+			).toBeEnabled();
+		});
+		expect(screen.queryByText("Ungültiges Datum")).not.toBeInTheDocument();
+	});
+
+	it("zeigt Kundenfeldfehler aus dem Submit auch bei gewähltem Kunden", async () => {
+		vi.mocked(createReservierungAction).mockResolvedValueOnce({
+			errors: { plz: ["PLZ zwischen 1000 und 9999."] },
+		} as never);
+		renderForm();
+
+		fireEvent.change(screen.getByLabelText("Kunde"), {
+			target: { value: kundeId },
+		});
+		fireEvent.change(screen.getByLabelText("Kunde"), {
+			target: { value: "__anlegen__" },
+		});
+		await waitFor(() => {
+			expect(screen.getByLabelText("Name")).toBeInTheDocument();
+		});
+
+		submitForm();
+
+		await waitFor(() => {
+			expect(
+				screen.getByText("PLZ zwischen 1000 und 9999."),
+			).toBeInTheDocument();
 		});
 	});
 
