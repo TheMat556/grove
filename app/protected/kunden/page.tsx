@@ -1,11 +1,18 @@
 import { Plus } from "lucide-react";
 import { Suspense } from "react";
+import { LadeSpinner } from "@/components/lade-spinner";
+import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
+import type { SuchParams } from "@/lib/filter";
 import { KundeDialog } from "./kunde-dialog";
-import { KundenList } from "./kunden-list";
+import { KundenFilter, KundenList } from "./kunden-list";
 
 /** Kunden-Seite: Kopfzeile mit Anlegen-Dialog, darunter die Kundenliste. */
-export default function KundenPage() {
+export default function KundenPage({
+	searchParams,
+}: {
+	searchParams: Promise<SuchParams>;
+}) {
 	return (
 		<div className="flex flex-1 w-full flex-col gap-6">
 			<div className="flex flex-wrap items-start justify-between gap-4">
@@ -16,21 +23,24 @@ export default function KundenPage() {
 					</p>
 				</div>
 
-				<KundeDialog
-					mode="create"
-					trigger={
-						<Button>
-							<Plus />
-							Kunde anlegen
-						</Button>
-					}
-				/>
+				<div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto">
+					<Suspense fallback={<ListenFilterSkeleton />}>
+						<KundenFilter searchParams={searchParams} />
+					</Suspense>
+					<KundeDialog
+						mode="create"
+						trigger={
+							<Button size="lg" aria-label="Kunde anlegen" className="shrink-0">
+								<Plus />
+								<span className="hidden sm:inline">Kunde anlegen</span>
+							</Button>
+						}
+					/>
+				</div>
 			</div>
 
-			<Suspense
-				fallback={<p className="text-sm text-muted-foreground">Lade Kunden…</p>}
-			>
-				<KundenList />
+			<Suspense fallback={<LadeSpinner />}>
+				<KundenList searchParams={searchParams} />
 			</Suspense>
 		</div>
 	);

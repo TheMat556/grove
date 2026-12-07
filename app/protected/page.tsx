@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { LadeSpinner } from "@/components/lade-spinner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -62,11 +63,7 @@ export default function ProtectedPage({
 					<StandFilter searchParams={searchParams} />
 				</Suspense>
 			</div>
-			<Suspense
-				fallback={
-					<p className="text-sm text-muted-foreground">Lade Dashboard…</p>
-				}
-			>
+			<Suspense fallback={<LadeSpinner />}>
 				<Dashboard searchParams={searchParams} />
 			</Suspense>
 		</div>

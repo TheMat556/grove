@@ -1,28 +1,38 @@
 import { Plus } from "lucide-react";
 import { Suspense } from "react";
+import { LadeSpinner } from "@/components/lade-spinner";
+import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
 import { getProdukte } from "@/lib/data/produkt";
+import type { SuchParams } from "@/lib/filter";
 import { getSaisonSelection } from "@/lib/saison-context";
 import { SaisonBereich } from "../_crud/saison-bereich";
 import { PreisempfehlungDialog } from "./preisempfehlung-dialog";
-import { PreisempfehlungenList } from "./preisempfehlungen-list";
+import {
+	PreisempfehlungenFilter,
+	PreisempfehlungenList,
+} from "./preisempfehlungen-list";
 
-export default function PreisempfehlungenPage() {
+export default function PreisempfehlungenPage({
+	searchParams,
+}: {
+	searchParams: Promise<SuchParams>;
+}) {
 	// Cookie-Zugriff (Saisonwahl) muss unter Suspense liegen, sonst blockiert er
 	// den Prerender der ganzen Route.
 	return (
-		<Suspense
-			fallback={
-				<p className="text-sm text-muted-foreground">Lade Preisempfehlungen…</p>
-			}
-		>
-			<PreisempfehlungenInhalt />
+		<Suspense fallback={<LadeSpinner />}>
+			<PreisempfehlungenInhalt searchParams={searchParams} />
 		</Suspense>
 	);
 }
 
 /** Preisempfehlungen der gewählten Saison: Kopfzeile mit Anlegen-Dialog, darunter die Liste. */
-async function PreisempfehlungenInhalt() {
+async function PreisempfehlungenInhalt({
+	searchParams,
+}: {
+	searchParams: Promise<SuchParams>;
+}) {
 	const { saisons, selectedId } = await getSaisonSelection();
 	const produkte = await getProdukte();
 	const saisonName = saisons.find((saison) => saison.id === selectedId)?.name;
@@ -39,6 +49,17 @@ async function PreisempfehlungenInhalt() {
 					? "Lege zuerst mindestens ein Produkt an."
 					: "Lege zuerst eine Saison an."
 			}
+			filter={
+				selectedId ? (
+					<Suspense fallback={<ListenFilterSkeleton />}>
+						<PreisempfehlungenFilter
+							saisonId={selectedId}
+							produkte={produkte}
+							searchParams={searchParams}
+						/>
+					</Suspense>
+				) : undefined
+			}
 			aktion={
 				selectedId ? (
 					<PreisempfehlungDialog
@@ -46,9 +67,15 @@ async function PreisempfehlungenInhalt() {
 						saisonId={selectedId}
 						produkte={produkte}
 						trigger={
-							<Button>
+							<Button
+								size="lg"
+								aria-label="Preisempfehlung anlegen"
+								className="shrink-0"
+							>
 								<Plus />
-								Preisempfehlung anlegen
+								<span className="hidden sm:inline">
+									Preisempfehlung anlegen
+								</span>
 							</Button>
 						}
 					/>
@@ -56,7 +83,11 @@ async function PreisempfehlungenInhalt() {
 			}
 		>
 			{selectedId ? (
-				<PreisempfehlungenList saisonId={selectedId} produkte={produkte} />
+				<PreisempfehlungenList
+					saisonId={selectedId}
+					produkte={produkte}
+					searchParams={searchParams}
+				/>
 			) : null}
 		</SaisonBereich>
 	);

@@ -1,29 +1,38 @@
 import { Plus } from "lucide-react";
 import { Suspense } from "react";
+import { LadeSpinner } from "@/components/lade-spinner";
+import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
 import { getKunden } from "@/lib/data/kunde";
 import { getPreisempfehlungenBySaisonId } from "@/lib/data/preisempfehlung";
 import { getProdukte } from "@/lib/data/produkt";
 import { getStaende } from "@/lib/data/stand";
+import type { SuchParams } from "@/lib/filter";
 import { getSaisonSelection } from "@/lib/saison-context";
 import { SaisonBereich } from "../_crud/saison-bereich";
-import { VerkaeufeList } from "./verkaeufe-list";
+import { VerkaeufeFilter, VerkaeufeList } from "./verkaeufe-list";
 import { VerkaufDialog } from "./verkauf-dialog";
 
-export default function VerkaeufePage() {
+export default function VerkaeufePage({
+	searchParams,
+}: {
+	searchParams: Promise<SuchParams>;
+}) {
 	// Cookie-Zugriff (Saisonwahl) muss unter Suspense liegen, sonst blockiert er
 	// den Prerender der ganzen Route.
 	return (
-		<Suspense
-			fallback={<p className="text-sm text-muted-foreground">Lade Verkäufe…</p>}
-		>
-			<VerkaeufeInhalt />
+		<Suspense fallback={<LadeSpinner />}>
+			<VerkaeufeInhalt searchParams={searchParams} />
 		</Suspense>
 	);
 }
 
 /** Verkäufe der gewählten Saison: Kopfzeile mit Erfassen-Dialog, darunter die Liste. */
-async function VerkaeufeInhalt() {
+async function VerkaeufeInhalt({
+	searchParams,
+}: {
+	searchParams: Promise<SuchParams>;
+}) {
 	const { saisons, selectedId } = await getSaisonSelection();
 	const [staende, produkte, kunden, preisempfehlungen] = await Promise.all([
 		getStaende(),
@@ -53,6 +62,16 @@ async function VerkaeufeInhalt() {
 					? "Lege zuerst mindestens einen Stand und ein Produkt an."
 					: "Lege zuerst eine Saison an."
 			}
+			filter={
+				selectedId ? (
+					<Suspense fallback={<ListenFilterSkeleton />}>
+						<VerkaeufeFilter
+							saisonId={selectedId}
+							searchParams={searchParams}
+						/>
+					</Suspense>
+				) : undefined
+			}
 			aktion={
 				selectedId ? (
 					<VerkaufDialog
@@ -62,20 +81,20 @@ async function VerkaeufeInhalt() {
 						preise={preise}
 						kunden={kunden}
 						trigger={
-							<Button>
+							<Button
+								size="lg"
+								aria-label="Verkauf erfassen"
+								className="shrink-0"
+							>
 								<Plus />
-								Verkauf erfassen
+								<span className="hidden sm:inline">Verkauf erfassen</span>
 							</Button>
 						}
 					/>
 				) : undefined
 			}
 		>
-			<Suspense
-				fallback={
-					<p className="text-sm text-muted-foreground">Lade Verkäufe…</p>
-				}
-			>
+			<Suspense fallback={<LadeSpinner />}>
 				{selectedId ? (
 					<VerkaeufeList
 						saisonId={selectedId}
@@ -83,6 +102,7 @@ async function VerkaeufeInhalt() {
 						produkte={produkte}
 						preise={preise}
 						kunden={kunden}
+						searchParams={searchParams}
 					/>
 				) : null}
 			</Suspense>

@@ -1,16 +1,19 @@
 import { Plus } from "lucide-react";
 import { Suspense } from "react";
+import { LadeSpinner } from "@/components/lade-spinner";
+import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { paramWert, type SuchParams } from "@/lib/filter";
 import { ProduktDialog } from "./produkt-dialog";
-import { ProdukteList } from "./produkte-list";
+import { ProdukteFilter, ProdukteList } from "./produkte-list";
 
 async function ErrorBanner({
 	searchParams,
 }: {
-	searchParams: Promise<{ error?: string }>;
+	searchParams: Promise<SuchParams>;
 }) {
-	const { error } = await searchParams;
+	const error = paramWert((await searchParams).error);
 	if (!error) return null;
 
 	return (
@@ -24,7 +27,7 @@ async function ErrorBanner({
 export default function ProduktePage({
 	searchParams,
 }: {
-	searchParams: Promise<{ error?: string }>;
+	searchParams: Promise<SuchParams>;
 }) {
 	return (
 		<div className="flex flex-1 w-full flex-col gap-6">
@@ -36,27 +39,32 @@ export default function ProduktePage({
 					</p>
 				</div>
 
-				<ProduktDialog
-					mode="create"
-					trigger={
-						<Button>
-							<Plus />
-							Produkt anlegen
-						</Button>
-					}
-				/>
+				<div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto">
+					<Suspense fallback={<ListenFilterSkeleton />}>
+						<ProdukteFilter searchParams={searchParams} />
+					</Suspense>
+					<ProduktDialog
+						mode="create"
+						trigger={
+							<Button
+								size="lg"
+								aria-label="Produkt anlegen"
+								className="shrink-0"
+							>
+								<Plus />
+								<span className="hidden sm:inline">Produkt anlegen</span>
+							</Button>
+						}
+					/>
+				</div>
 			</div>
 
 			<Suspense fallback={null}>
 				<ErrorBanner searchParams={searchParams} />
 			</Suspense>
 
-			<Suspense
-				fallback={
-					<p className="text-sm text-muted-foreground">Lade Produkte…</p>
-				}
-			>
-				<ProdukteList />
+			<Suspense fallback={<LadeSpinner />}>
+				<ProdukteList searchParams={searchParams} />
 			</Suspense>
 		</div>
 	);

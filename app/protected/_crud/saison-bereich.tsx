@@ -8,6 +8,8 @@ type SaisonBereichProps = {
 	bereit: boolean;
 	/** Hinweis, der bei !bereit statt der Liste steht. */
 	hinweis: string;
+	/** Suchfeld/Filter in der Kopfzeile (nur bei bereit gerendert). */
+	filter?: ReactNode;
 	/** Anlegen-Dialog in der Kopfzeile (nur bei bereit gerendert). */
 	aktion?: ReactNode;
 	children: ReactNode;
@@ -23,6 +25,7 @@ export function SaisonBereich({
 	saisonName,
 	bereit,
 	hinweis,
+	filter,
 	aktion,
 	children,
 }: SaisonBereichProps) {
@@ -36,7 +39,12 @@ export function SaisonBereich({
 						{saisonName ? ` Ausgewählte Saison: ${saisonName}` : ""}
 					</p>
 				</div>
-				{bereit && aktion}
+				{bereit && (filter || aktion) && (
+					<div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto">
+						{filter}
+						{aktion}
+					</div>
+				)}
 			</div>
 
 			{bereit ? (
