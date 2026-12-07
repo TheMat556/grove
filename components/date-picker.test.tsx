@@ -20,7 +20,7 @@ vi.mock("@/components/ui/calendar", () => ({
 			<button type="button" onClick={() => onSelect(undefined)}>
 				Clear date
 			</button>
-			<button type="button" onClick={() => onSelect(new Date("2026-06-15"))}>
+			<button type="button" onClick={() => onSelect(new Date(2026, 5, 15))}>
 				Pick date
 			</button>
 		</>

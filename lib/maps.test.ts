@@ -19,4 +19,11 @@ describe("googleMapsUrl", () => {
 	it("liefert ohne Adresse keinen Link", () => {
 		expect(googleMapsUrl(null)).toBeUndefined();
 	});
+
+	it("liefert ohne Straße keinen Link, auch wenn PLZ und Ort vorhanden sind", () => {
+		expect(
+			googleMapsUrl({ adresse: "   ", plz: 3100, ort: "St. Pölten" }),
+		).toBeUndefined();
+		expect(googleMapsUrl({ adresse: "", plz: "3100" })).toBeUndefined();
+	});
 });

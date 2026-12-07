@@ -14,7 +14,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { toLocalIsoDate } from "@/lib/saison";
+import { toIsoDate } from "@/lib/saison";
 import type { Tables } from "@/lib/supabase/database.types";
 import { useServerForm } from "../_crud/use-server-form";
 import { createKundeAction, type KundeFormState } from "../kunden/actions";
@@ -79,19 +79,29 @@ export function ReservierungForm({
 	// Kalender, der Server prüft sie zusätzlich im Schema.
 	const [datum, setDatum] = useState(reservierung?.geplantes_datum ?? "");
 	const [datumBeruehrt, setDatumBeruehrt] = useState(false);
+	// Eine neue Auswahl überholt die Fehler der letzten Server-Antwort: der
+	// gesehene Stand wird gemerkt, erst die nächste Antwort zeigt sie wieder
+	// (sonst blitzte der alte Fehler während der laufenden Action auf).
+	const [gesehenerStand, setGesehenerStand] = useState(state);
 
-	// Nach der ersten Berührung gilt nur noch der lokale Zustand: ein gewähltes
-	// Datum ist gültig (der Kalender liefert ISO-Daten), sonst fehlt es.
-	const datumFehler = datumBeruehrt
-		? datum
-			? undefined
-			: "Datum ist erforderlich."
-		: state.errors?.geplantes_datum?.[0];
+	// Nach der ersten Berührung gilt die lokale Leer-Prüfung; Server-Fehler
+	// bleiben sonst sichtbar, auch wenn bereits ein Datum gewählt ist.
+	const serverDatumFehler =
+		state === gesehenerStand ? undefined : state.errors?.geplantes_datum?.[0];
+	const datumFehler =
+		datumBeruehrt && !datum ? "Datum ist erforderlich." : serverDatumFehler;
 	// Inline angelegte Kunden sofort anbieten (RSC-Refresh erreicht diesen Dialog nicht).
 	const [kundenLokal, setKundenLokal] = useState(kunden);
 	const [panelOffen, setPanelOffen] = useState(false);
+	// Inline-Kundenanlage und Reservierungs-Submit schließen sich aus: sonst
+	// laufen zwei Server-Actions gleichzeitig und legen den Kunden doppelt an.
+	const [kundeWirdAngelegt, setKundeWirdAngelegt] = useState(false);
+	const submitGesperrt = isPending || kundeWirdAngelegt;
 
-	const kundeFehler = panelOffen ? undefined : state.errors?.kunde_id?.[0];
+	// Ein gewählter (oder gerade angelegter) Kunde macht den Fehler der letzten
+	// Server-Antwort ungültig – sonst bliebe „Ungültiger Kunde." stehen.
+	const kundeFehler =
+		panelOffen || kundeId ? undefined : state.errors?.kunde_id?.[0];
 
 	const kundeAngelegt = useCallback((kunde: { id: string; name: string }) => {
 		setKundenLokal((alt) => [
@@ -135,7 +145,11 @@ export function ReservierungForm({
 						<div className="animate-aufdecken grid">
 							<div className="min-h-0 overflow-clip">
 								<NeuerKundeInline
-									serverFehler={state.errors}
+									// Alte Fehler gelten nur für das Formular, das sie ausgelöst
+									// hat; nach einer Kundenwahl ist das Panel ein neuer Kunde.
+									serverFehler={kundeId ? undefined : state.errors}
+									reservierungLaeuft={isPending}
+									onPendingChange={setKundeWirdAngelegt}
 									onCreated={kundeAngelegt}
 									onAbbrechen={() => setPanelOffen(false)}
 								/>
@@ -255,13 +269,13 @@ export function ReservierungForm({
 						name="geplantes_datum"
 						defaultValue={reservierung?.geplantes_datum}
 						invalid={!!datumFehler}
-						// Anlegen: vergangene Tage sind gesperrt (Bearbeiten alter Termine erlaubt).
-						minDatum={
-							mode === "create" ? toLocalIsoDate(new Date()) : undefined
-						}
+						// Anlegen: vergangene Tage sperren – nach Betriebsdatum, nicht
+						// nach Browser-Zeitzone (der Server prüft mit toIsoDate).
+						minDatum={mode === "create" ? toIsoDate(new Date()) : undefined}
 						onChange={(isoDatum) => {
 							setDatum(isoDatum);
 							setDatumBeruehrt(true);
+							setGesehenerStand(state);
 						}}
 						onTouched={() => setDatumBeruehrt(true)}
 					/>
@@ -338,7 +352,7 @@ export function ReservierungForm({
 			{additionalActions ? (
 				<div className="flex flex-wrap items-center justify-end gap-2">
 					{additionalActions}
-					<Button type="submit" disabled={isPending}>
+					<Button type="submit" disabled={submitGesperrt}>
 						{isPending
 							? "Speichern…"
 							: mode === "create"
@@ -347,7 +361,7 @@ export function ReservierungForm({
 					</Button>
 				</div>
 			) : (
-				<Button type="submit" disabled={isPending} className="self-end">
+				<Button type="submit" disabled={submitGesperrt} className="self-end">
 					{isPending
 						? "Speichern…"
 						: mode === "create"
@@ -374,11 +388,17 @@ const LEERE_KUNDE: KundeWerte = {
  */
 function NeuerKundeInline({
 	serverFehler,
+	reservierungLaeuft,
+	onPendingChange,
 	onCreated,
 	onAbbrechen,
 }: {
 	/** Feldfehler aus dem Reservierungs-Submit („Reservierung anlegen"). */
 	serverFehler?: Record<string, string[] | undefined>;
+	/** Der Reservierungs-Submit läuft gerade. */
+	reservierungLaeuft: boolean;
+	/** Meldet dem Elternformular, ob die Kundenanlage läuft. */
+	onPendingChange: (laeuft: boolean) => void;
 	onCreated: (kunde: { id: string; name: string }) => void;
 	onAbbrechen: () => void;
 }) {
@@ -389,6 +409,16 @@ function NeuerKundeInline({
 			if (next.kunde) onCreated(next.kunde);
 		},
 	);
+	// Beide Richtungen sperren: während des Anlegens keine Reservierung absenden
+	// und während des Reservierungs-Submits keinen zweiten Kunden anlegen.
+	const gesperrt = isPending || reservierungLaeuft;
+	// Nur beim Ende melden: der Eltern-Render beim Start passiert synchron im
+	// Klick, sonst rutscht er in die laufende Action und verschluckt ihr Ergebnis.
+	useEffect(() => {
+		if (!isPending) onPendingChange(false);
+	}, [isPending, onPendingChange]);
+	// Beim Abbau (Panel zu) den Sperr-Zustand im Elternformular zurücksetzen.
+	useEffect(() => () => onPendingChange(false), [onPendingChange]);
 	const [werte, setWerte] = useState<KundeWerte>(LEERE_KUNDE);
 	const { fehler, markiereGeaendert } = useKundenFeldFehler(werte, {
 		...state.errors,
@@ -396,7 +426,8 @@ function NeuerKundeInline({
 	});
 
 	function anlegen() {
-		if (isPending) return;
+		if (gesperrt) return;
+		onPendingChange(true);
 		const daten = new FormData();
 		daten.set("name", werte.name);
 		daten.set("telefon", werte.telefon);
@@ -437,7 +468,7 @@ function NeuerKundeInline({
 				<Button type="button" variant="outline" onClick={onAbbrechen}>
 					Abbrechen
 				</Button>
-				<Button type="button" disabled={isPending} onClick={anlegen}>
+				<Button type="button" disabled={gesperrt} onClick={anlegen}>
 					{isPending ? "Anlegen…" : "Kunde anlegen"}
 				</Button>
 			</div>

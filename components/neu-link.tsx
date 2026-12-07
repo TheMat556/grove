@@ -21,6 +21,15 @@ export function NeuLink({
 		onClick?.(event);
 		if (event.defaultPrevented) return;
 
+		// Nur gewöhnliche Links abfangen: modifizierte Klicks (neuer Tab/Fenster),
+		// andere Maustasten und fremde Targets sollen nativ navigieren.
+		const ziel = event.currentTarget.target;
+		const neuesFenster =
+			event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+		if (event.button !== 0 || neuesFenster || (ziel && ziel !== "_self")) {
+			return;
+		}
+
 		if (event.currentTarget.pathname !== pathname) return;
 
 		event.preventDefault();

@@ -1,4 +1,5 @@
 import { createCrud } from "@/lib/data/crud";
+import { ladeAlleSeiten } from "@/lib/data/pagination";
 import { getCurrentProfilId } from "@/lib/data/session";
 import { uuidSchema } from "@/lib/schemas/common";
 import {
@@ -69,15 +70,20 @@ export async function getReservierungenMitDetails(
 	saisonId: string,
 ): Promise<ReservierungMitDetails[]> {
 	const supabase = await createClient();
-	const { data, error } = await supabase
-		.from(TABLE)
-		.select("*, stand:tb_stand(*, standort:tb_standort(*)), kunde:tb_kunde(*)")
-		.eq("saison_id", saisonId)
-		.order("geplantes_datum");
-	if (error) {
-		throw new Error(
-			`Reservierungen konnten nicht geladen werden: ${error.message}`,
-		);
-	}
-	return (data ?? []) as ReservierungMitDetails[];
+	// `id` als zweites Sortierkriterium: nur so sind die Seiten über den
+	// 1000-Zeilen-Block hinaus stabil (gleiche geplantes_datum-Werte).
+	const zeilen = await ladeAlleSeiten(
+		(von, bis) =>
+			supabase
+				.from(TABLE)
+				.select(
+					"*, stand:tb_stand(*, standort:tb_standort(*)), kunde:tb_kunde(*)",
+				)
+				.eq("saison_id", saisonId)
+				.order("geplantes_datum")
+				.order("id")
+				.range(von, bis),
+		"Reservierungen konnten nicht geladen werden",
+	);
+	return zeilen as ReservierungMitDetails[];
 }

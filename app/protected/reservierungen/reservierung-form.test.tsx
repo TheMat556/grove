@@ -222,6 +222,108 @@ describe("ReservierungForm", () => {
 		});
 	});
 
+	it("lässt beim erneuten Absenden keinen alten Datumsfehler aufblitzen", async () => {
+		vi.mocked(createReservierungAction).mockResolvedValueOnce({
+			errors: { geplantes_datum: ["Datum ist erforderlich."] },
+		} as never);
+		renderForm();
+
+		submitForm();
+		await waitFor(() => {
+			expect(screen.getByText("Datum ist erforderlich.")).toBeInTheDocument();
+		});
+
+		fireEvent.click(screen.getByRole("button", { name: "Pick date" }));
+		await waitFor(() => {
+			expect(
+				screen.queryByText("Datum ist erforderlich."),
+			).not.toBeInTheDocument();
+		});
+
+		// Während die neue Action läuft, darf der alte Fehler nicht zurückkommen.
+		const laufend = Promise.withResolvers<never>();
+		vi.mocked(createReservierungAction).mockReturnValueOnce(
+			laufend.promise as never,
+		);
+		submitForm();
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "Speichern…" }),
+			).toBeInTheDocument();
+		});
+		expect(
+			screen.queryByText("Datum ist erforderlich."),
+		).not.toBeInTheDocument();
+
+		laufend.resolve({ success: true } as never);
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "Reservierung anlegen" }),
+			).toBeEnabled();
+		});
+	});
+
+	it("blendet den Kunden-Fehler aus, sobald ein Kunde gewählt ist", async () => {
+		vi.mocked(createReservierungAction).mockResolvedValueOnce({
+			errors: { kunde_id: ["Ungültiger Kunde."] },
+		} as never);
+		renderForm();
+
+		submitForm();
+		await waitFor(() => {
+			expect(screen.getByText("Ungültiger Kunde.")).toBeInTheDocument();
+		});
+
+		fireEvent.change(screen.getByLabelText("Kunde"), {
+			target: { value: kundeId },
+		});
+
+		await waitFor(() => {
+			expect(screen.queryByText("Ungültiger Kunde.")).not.toBeInTheDocument();
+		});
+	});
+
+	it("blendet den Kunden-Fehler aus, sobald der Inline-Kunde angelegt ist", async () => {
+		vi.mocked(createReservierungAction).mockResolvedValueOnce({
+			errors: { kunde_id: ["Ungültiger Kunde."] },
+		} as never);
+		vi.mocked(createKundeAction).mockResolvedValueOnce({
+			success: true,
+			kunde: { id: neuerKundeId, name: "Neue Familie" },
+		} as never);
+		renderForm();
+
+		submitForm();
+		await waitFor(() => {
+			expect(screen.getByText("Ungültiger Kunde.")).toBeInTheDocument();
+		});
+
+		fireEvent.change(screen.getByLabelText("Kunde"), {
+			target: { value: "__anlegen__" },
+		});
+		await waitFor(() => {
+			expect(screen.getByLabelText("Name")).toBeInTheDocument();
+		});
+		fireEvent.change(screen.getByLabelText("Name"), {
+			target: { value: "Neue Familie" },
+		});
+		fireEvent.change(screen.getByLabelText("Telefon"), {
+			target: { value: "+43 664 1234567" },
+		});
+		fireEvent.change(screen.getByLabelText("PLZ"), {
+			target: { value: "3100" },
+		});
+		fireEvent.change(screen.getByLabelText("Adresse"), {
+			target: { value: "Hauptstraße 1" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Kunde anlegen" }));
+
+		await waitFor(() => {
+			expect(screen.getByLabelText("Kunde")).toHaveValue(neuerKundeId);
+		});
+		expect(screen.queryByText("Ungültiger Kunde.")).not.toBeInTheDocument();
+	});
+
 	it("erlaubt beim Bearbeiten weiterhin vergangene Termine", () => {
 		render(
 			<ReservierungForm
@@ -255,6 +357,83 @@ describe("ReservierungForm", () => {
 				"Geplantes Datum darf nicht in der Vergangenheit liegen.",
 			),
 		).not.toBeInTheDocument();
+	});
+
+	it("zeigt einen späteren Server-Fehler zum Datum trotz gewähltem Datum", async () => {
+		vi.mocked(createReservierungAction).mockResolvedValueOnce({
+			errors: { geplantes_datum: ["Ungültiges Datum"] },
+		} as never);
+		renderForm();
+
+		fireEvent.click(screen.getByRole("button", { name: "Pick date" }));
+		submitForm();
+
+		await waitFor(() => {
+			expect(screen.getByText("Ungültiges Datum")).toBeInTheDocument();
+		});
+	});
+
+	it("verhindert das Absenden der Reservierung, solange der Kunde angelegt wird", async () => {
+		const kundeAnlage = Promise.withResolvers<never>();
+		vi.mocked(createKundeAction).mockReturnValueOnce(
+			kundeAnlage.promise as never,
+		);
+		renderForm();
+
+		fireEvent.change(screen.getByLabelText("Kunde"), {
+			target: { value: "__anlegen__" },
+		});
+		await waitFor(() => {
+			expect(screen.getByLabelText("Name")).toBeInTheDocument();
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Kunde anlegen" }));
+
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "Reservierung anlegen" }),
+			).toBeDisabled();
+		});
+
+		kundeAnlage.resolve({} as never);
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "Reservierung anlegen" }),
+			).toBeEnabled();
+		});
+	});
+
+	it("verhindert das Anlegen des Kunden, solange die Reservierung läuft", async () => {
+		const reservierung = Promise.withResolvers<never>();
+		vi.mocked(createReservierungAction).mockReturnValueOnce(
+			reservierung.promise as never,
+		);
+		renderForm();
+
+		fireEvent.change(screen.getByLabelText("Kunde"), {
+			target: { value: "__anlegen__" },
+		});
+		await waitFor(() => {
+			expect(screen.getByLabelText("Name")).toBeInTheDocument();
+		});
+
+		submitForm();
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "Speichern…" }),
+			).toBeInTheDocument();
+		});
+
+		const kundeAnlegen = screen.getByRole("button", { name: "Kunde anlegen" });
+		expect(kundeAnlegen).toBeDisabled();
+		fireEvent.click(kundeAnlegen);
+		expect(createKundeAction).not.toHaveBeenCalled();
+
+		reservierung.resolve({ success: true } as never);
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "Kunde anlegen" }),
+			).toBeEnabled();
+		});
 	});
 
 	it("sendet den optional gewählten Verkauf mit", async () => {
