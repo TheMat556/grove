@@ -1,13 +1,14 @@
 import { toIsoDate } from "@/lib/saison";
 
+/** Zeitraum-Auswahl für die Umsatz- und Meterpreis-Karten. */
 export const UMSATZ_ZEITRAEUME = [
-	{ wert: "heute", label: "Heute" },
-	{ wert: "dreiTage", label: "Letzte 3 Tage" },
-	{ wert: "woche", label: "Letzte Woche" },
-	{ wert: "gesamt", label: "Gesamte Saison" },
+	{ value: "heute", label: "Heute" },
+	{ value: "dreiTage", label: "Letzte 3 Tage" },
+	{ value: "woche", label: "Letzte Woche" },
+	{ value: "gesamt", label: "Gesamte Saison" },
 ] as const;
 
-export type UmsatzZeitraum = (typeof UMSATZ_ZEITRAEUME)[number]["wert"];
+export type UmsatzZeitraum = (typeof UMSATZ_ZEITRAEUME)[number]["value"];
 
 export type UmsatzVerkauf = {
 	stand_id: string;
@@ -37,6 +38,15 @@ function grenzTag(heute: string, tage: number) {
 	return tag.toISOString().slice(0, 10);
 }
 
+/** Erster Tag des gewählten Zeitraums als ISO-Datum; undefined = ganze Saison. */
+export function zeitraumGrenze(
+	zeitraum: UmsatzZeitraum,
+	heute = toIsoDate(new Date()),
+): string | undefined {
+	const tage = ZEITRAUM_TAGE[zeitraum];
+	return tage === undefined ? undefined : grenzTag(heute, tage);
+}
+
 /**
  * Umsatz je Stand im gewählten Zeitraum, absteigend sortiert. Zeiträume sind
  * inklusive heute: "Letzte 3 Tage" = heute + 2 Tage davor, "Letzte Woche" = 7
@@ -47,9 +57,7 @@ export function umsatzProStand(
 	zeitraum: UmsatzZeitraum,
 	now = new Date(),
 ): UmsatzProStandZeile[] {
-	const heute = toIsoDate(now);
-	const zeitTage = ZEITRAUM_TAGE[zeitraum];
-	const grenze = zeitTage === undefined ? undefined : grenzTag(heute, zeitTage);
+	const grenze = zeitraumGrenze(zeitraum, toIsoDate(now));
 
 	const proStand = new Map<string, UmsatzProStandZeile>();
 	for (const verkauf of verkaeufe) {

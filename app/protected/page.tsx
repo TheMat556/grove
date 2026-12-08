@@ -44,6 +44,7 @@ import { getSaisonSelection } from "@/lib/saison-context";
 import { cn } from "@/lib/utils";
 import { zaehlungenProTag } from "@/lib/verlauf";
 import { DashboardStandFilter } from "./dashboard-stand-filter";
+import { PreisProMeterCard } from "./preis-pro-meter";
 import { setzeReservierungStatusAction } from "./reservierungen/actions";
 import { ReservierungUebersichtDialog } from "./reservierungen/reservierung-uebersicht-dialog";
 import { UmsatzProStandCard } from "./umsatz-pro-stand";
@@ -176,6 +177,17 @@ async function Dashboard({
 		preis_gesamt: verkauf.preis_gesamt,
 	}));
 
+	// Meterpreis-Karte: nur die Felder über die Client-Grenze reichen, die sie braucht.
+	const preisProMeterVerkaufe = sichtbareVerkaeufe.map((verkauf) => ({
+		verkauft_am: verkauf.verkauft_am,
+		positionen: verkauf.positionen.map((position) => ({
+			menge: position.menge,
+			einzelpreis: position.einzelpreis,
+			hoehe_cm: position.hoehe_cm,
+			produkt: position.produkt ? { art: position.produkt.art } : null,
+		})),
+	}));
+
 	const smsHinweis = !einstellungen
 		? "SMS-Erinnerung noch nicht konfiguriert"
 		: einstellungen.sms_aktiv
@@ -210,6 +222,10 @@ async function Dashboard({
 					werte={lieferungsSerie}
 				/>
 			</div>
+
+			<PreisProMeterCard verkaeufe={preisProMeterVerkaufe} />
+
+			<UmsatzProStandCard verkaeufe={umsatzVerkaufe} />
 
 			<FaelligeReservierungen
 				titel="Fällige Lieferungen"
@@ -280,8 +296,6 @@ async function Dashboard({
 					)}
 				</CardContent>
 			</Card>
-
-			<UmsatzProStandCard verkaeufe={umsatzVerkaufe} />
 		</div>
 	);
 }

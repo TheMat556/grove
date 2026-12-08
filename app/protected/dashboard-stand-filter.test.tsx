@@ -9,6 +9,10 @@ vi.mock("next/navigation", () => ({
 	useSearchParams: () => new URLSearchParams(),
 }));
 
+vi.mock("@/components/ui/select", async () =>
+	(await import("@/test/select-mock")).mockSelect(),
+);
+
 import { DashboardStandFilter } from "./dashboard-stand-filter";
 
 const staende = [
@@ -18,12 +22,15 @@ const staende = [
 
 describe("DashboardStandFilter", () => {
 	it("setzt den Stand als URL-Parameter und entfernt ihn bei 'Alle Stände'", () => {
-		render(<DashboardStandFilter staende={staende} />);
+		const { rerender } = render(<DashboardStandFilter staende={staende} />);
 
 		fireEvent.change(screen.getByLabelText("Stand"), {
 			target: { value: "b" },
 		});
 		expect(push).toHaveBeenLastCalledWith("/protected?stand=b");
+
+		// URL-Sprung rendert den Server neu mit dem gewählten Stand.
+		rerender(<DashboardStandFilter staende={staende} selectedId="b" />);
 
 		fireEvent.change(screen.getByLabelText("Stand"), {
 			target: { value: "alle" },

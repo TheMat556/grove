@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { paramWert, type SuchParams } from "@/lib/filter";
 import { NurBearbeiter } from "../_crud/nur-bearbeiter";
+import { SeitenKopf } from "../_crud/seiten-kopf";
 import { ProduktDialog } from "./produkt-dialog";
 import { ProdukteFilter, ProdukteList } from "./produkte-list";
 
@@ -32,35 +33,29 @@ export default function ProduktePage({
 }) {
 	return (
 		<div className="flex flex-1 w-full flex-col gap-6">
-			<div className="flex flex-wrap items-start justify-between gap-4">
-				<div className="flex flex-col gap-1">
-					<h1 className="font-bold text-2xl">Produkte</h1>
-					<p className="text-sm text-muted-foreground">
-						Produkte mit Art und Größe anlegen und bearbeiten.
-					</p>
-				</div>
-
-				<div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto">
-					<Suspense fallback={<ListenFilterSkeleton />}>
-						<ProdukteFilter searchParams={searchParams} />
-					</Suspense>
-					<NurBearbeiter>
-						<ProduktDialog
-							mode="create"
-							trigger={
-								<Button
-									size="lg"
-									aria-label="Produkt anlegen"
-									className="shrink-0"
-								>
-									<Plus />
-									<span className="hidden sm:inline">Produkt anlegen</span>
-								</Button>
-							}
-						/>
-					</NurBearbeiter>
-				</div>
-			</div>
+			<SeitenKopf
+				titel="Produkte"
+				beschreibung="Produkte mit Art und Größe anlegen und bearbeiten."
+			>
+				<Suspense fallback={<ListenFilterSkeleton />}>
+					<ProdukteFilter searchParams={searchParams} />
+				</Suspense>
+				<NurBearbeiter>
+					<ProduktDialog
+						mode="create"
+						trigger={
+							<Button
+								size="lg"
+								aria-label="Produkt anlegen"
+								className="shrink-0"
+							>
+								<Plus />
+								<span className="hidden sm:inline">Produkt anlegen</span>
+							</Button>
+						}
+					/>
+				</NurBearbeiter>
+			</SeitenKopf>
 
 			<Suspense fallback={null}>
 				<ErrorBanner searchParams={searchParams} />

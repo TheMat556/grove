@@ -7,6 +7,10 @@ vi.mock("./actions", () => ({
 	deleteVerkaufAction: vi.fn(),
 }));
 
+vi.mock("@/components/ui/select", async () =>
+	(await import("@/test/select-mock")).mockSelect(),
+);
+
 import { updateVerkaufAction } from "./actions";
 import { VerkaufForm, type VerkaufZumBearbeiten } from "./verkauf-form";
 

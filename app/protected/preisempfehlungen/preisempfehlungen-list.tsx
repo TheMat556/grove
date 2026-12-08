@@ -10,7 +10,6 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { getPreisempfehlungenBySaisonId } from "@/lib/data/preisempfehlung";
 import { darfBearbeiten } from "@/lib/data/session";
 import {
 	type FilterEingabe,
@@ -19,6 +18,7 @@ import {
 	leseSuchZustand,
 	type SuchParams,
 } from "@/lib/filter";
+import type { Preisempfehlung } from "@/lib/schemas/preisempfehlung";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
 import { euroFormat } from "../verkaeufe/format";
 import { deletePreisempfehlungAction } from "./actions";
@@ -26,9 +26,6 @@ import { PreisempfehlungDialog } from "./preisempfehlung-dialog";
 
 const PREISEMPFEHLUNGEN_FILTER_KEYS = ["art"] as const;
 
-type Preisempfehlung = Awaited<
-	ReturnType<typeof getPreisempfehlungenBySaisonId>
->[number];
 type ProduktOption = { id: string; art: string; bezeichnung: string };
 
 function filterePreisempfehlungen(
@@ -57,17 +54,13 @@ function filterePreisempfehlungen(
 	};
 }
 
-async function ladePreisempfehlungen(
-	saisonId: string,
+/** Filterzustand und Produkt-Nachschlagewerk; die Empfehlungen kommen vom Aufrufer. */
+async function ladeListenKontext(
 	produkte: ProduktOption[],
 	searchParams: Promise<SuchParams>,
 ) {
-	const [empfehlungen, params] = await Promise.all([
-		getPreisempfehlungenBySaisonId(saisonId),
-		searchParams,
-	]);
+	const params = await searchParams;
 	return {
-		empfehlungen,
 		produktById: new Map(produkte.map((produkt) => [produkt.id, produkt])),
 		...leseSuchZustand(params, PREISEMPFEHLUNGEN_FILTER_KEYS),
 	};
@@ -75,16 +68,18 @@ async function ladePreisempfehlungen(
 
 /** Suchfeld und Filter für die Kopfzeile. */
 export async function PreisempfehlungenFilter({
-	saisonId,
 	produkte,
+	empfehlungen,
 	searchParams,
 }: {
-	saisonId: string;
 	produkte: ProduktOption[];
+	empfehlungen: Preisempfehlung[];
 	searchParams: Promise<SuchParams>;
 }) {
-	const { empfehlungen, produktById, q, aktiv, weitere } =
-		await ladePreisempfehlungen(saisonId, produkte, searchParams);
+	const { produktById, q, aktiv, weitere } = await ladeListenKontext(
+		produkte,
+		searchParams,
+	);
 	if (empfehlungen.length === 0) return null;
 
 	const { treffer, optionen } = filterePreisempfehlungen(
@@ -110,14 +105,18 @@ export async function PreisempfehlungenFilter({
 export async function PreisempfehlungenList({
 	saisonId,
 	produkte,
+	freieProdukte,
+	empfehlungen,
 	searchParams,
 }: {
 	saisonId: string;
 	produkte: ProduktOption[];
+	/** Produkte ohne Preisempfehlung in dieser Saison (für den Bearbeiten-Dialog). */
+	freieProdukte: ProduktOption[];
+	empfehlungen: Preisempfehlung[];
 	searchParams: Promise<SuchParams>;
 }) {
-	const { empfehlungen, produktById, q, aktiv } = await ladePreisempfehlungen(
-		saisonId,
+	const { produktById, q, aktiv } = await ladeListenKontext(
 		produkte,
 		searchParams,
 	);
@@ -160,6 +159,10 @@ export async function PreisempfehlungenList({
 				<TableBody>
 					{treffer.map((empfehlung) => {
 						const produkt = produktById.get(empfehlung.produkt_id);
+						// Je Produkt eine Empfehlung pro Saison: aktuelles plus freie.
+						const waehlbareProdukte = produkt
+							? [produkt, ...freieProdukte]
+							: freieProdukte;
 
 						return (
 							<TableRow key={empfehlung.id}>
@@ -176,7 +179,7 @@ export async function PreisempfehlungenList({
 											<PreisempfehlungDialog
 												mode="edit"
 												saisonId={saisonId}
-												produkte={produkte}
+												produkte={waehlbareProdukte}
 												empfehlung={empfehlung}
 												trigger={
 													<Button

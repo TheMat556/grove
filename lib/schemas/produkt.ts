@@ -1,9 +1,12 @@
 import { z } from "zod";
 import { uuidSchema } from "@/lib/schemas/common";
 
+/** Erlaubte Produkt-Arten; auch die Optionen der Art-Auswahl im Formular. */
+export const PRODUKT_ARTEN = ["Baum", "Kreuz"] as const;
+
 export const produktSchema = z.object({
 	id: uuidSchema,
-	art: z.enum(["Baum", "Kreuz"]),
+	art: z.enum(PRODUKT_ARTEN),
 	bezeichnung: z.string().min(1, "Bezeichnung erforderlich!"),
 	von_cm: z.coerce.number().int().min(1, "Größe von ist erforderlich."),
 	bis_cm: z.coerce.number().int().min(1, "Größe bis ist erforderlich."),

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { LadeSpinner } from "@/components/lade-spinner";
 import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
+import { getPreisempfehlungenBySaisonId } from "@/lib/data/preisempfehlung";
 import { getProdukte } from "@/lib/data/produkt";
 import { darfBearbeiten } from "@/lib/data/session";
 import type { SuchParams } from "@/lib/filter";
@@ -35,12 +36,23 @@ async function PreisempfehlungenInhalt({
 	searchParams: Promise<SuchParams>;
 }) {
 	const { saisons, selectedId } = await getSaisonSelection();
-	const [produkte, kannBearbeiten] = await Promise.all([
+	const [produkte, kannBearbeiten, empfehlungen] = await Promise.all([
 		getProdukte(),
 		darfBearbeiten(),
+		selectedId
+			? getPreisempfehlungenBySaisonId(selectedId)
+			: Promise.resolve([]),
 	]);
 	const saisonName = saisons.find((saison) => saison.id === selectedId)?.name;
 	const bereit = !!selectedId && produkte.length > 0;
+	// Je Produkt darf es pro Saison nur eine Preisempfehlung geben (DB-Constraint):
+	// bereits belegte Produkte tauchen im Anlegen-Dialog nicht auf.
+	const belegteProduktIds = new Set(
+		empfehlungen.map((empfehlung) => empfehlung.produkt_id),
+	);
+	const freieProdukte = produkte.filter(
+		(produkt) => !belegteProduktIds.has(produkt.id),
+	);
 
 	return (
 		<SaisonBereich
@@ -57,19 +69,19 @@ async function PreisempfehlungenInhalt({
 				selectedId ? (
 					<Suspense fallback={<ListenFilterSkeleton />}>
 						<PreisempfehlungenFilter
-							saisonId={selectedId}
 							produkte={produkte}
+							empfehlungen={empfehlungen}
 							searchParams={searchParams}
 						/>
 					</Suspense>
 				) : undefined
 			}
 			aktion={
-				selectedId && kannBearbeiten ? (
+				selectedId && kannBearbeiten && freieProdukte.length > 0 ? (
 					<PreisempfehlungDialog
 						mode="create"
 						saisonId={selectedId}
-						produkte={produkte}
+						produkte={freieProdukte}
 						trigger={
 							<Button
 								size="lg"
@@ -90,6 +102,8 @@ async function PreisempfehlungenInhalt({
 				<PreisempfehlungenList
 					saisonId={selectedId}
 					produkte={produkte}
+					freieProdukte={freieProdukte}
+					empfehlungen={empfehlungen}
 					searchParams={searchParams}
 				/>
 			) : null}

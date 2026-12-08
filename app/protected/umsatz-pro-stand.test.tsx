@@ -1,7 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { toIsoDate } from "@/lib/saison";
 import type { UmsatzVerkauf } from "@/lib/umsatz";
+
+vi.mock("@/components/ui/select", async () =>
+	(await import("@/test/select-mock")).mockSelect(),
+);
+
 import { UmsatzProStandCard } from "./umsatz-pro-stand";
 
 const heute = toIsoDate(new Date());
