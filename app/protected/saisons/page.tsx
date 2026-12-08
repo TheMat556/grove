@@ -4,6 +4,7 @@ import { LadeSpinner } from "@/components/lade-spinner";
 import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
 import type { SuchParams } from "@/lib/filter";
+import { NurBearbeiter } from "../_crud/nur-bearbeiter";
 import { SaisonDialog } from "./saison-dialog";
 import { SaisonsFilter, SaisonsList } from "./saisons-list";
 
@@ -27,19 +28,21 @@ export default function SaisonsPage({
 					<Suspense fallback={<ListenFilterSkeleton />}>
 						<SaisonsFilter searchParams={searchParams} />
 					</Suspense>
-					<SaisonDialog
-						mode="create"
-						trigger={
-							<Button
-								size="lg"
-								aria-label="Saison anlegen"
-								className="shrink-0"
-							>
-								<Plus />
-								<span className="hidden sm:inline">Saison anlegen</span>
-							</Button>
-						}
-					/>
+					<NurBearbeiter>
+						<SaisonDialog
+							mode="create"
+							trigger={
+								<Button
+									size="lg"
+									aria-label="Saison anlegen"
+									className="shrink-0"
+								>
+									<Plus />
+									<span className="hidden sm:inline">Saison anlegen</span>
+								</Button>
+							}
+						/>
+					</NurBearbeiter>
 				</div>
 			</div>
 

@@ -1,14 +1,17 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { revalidatePath, create, update, remove } = vi.hoisted(() => ({
-	revalidatePath: vi.fn(),
-	create: vi.fn(),
-	update: vi.fn(),
-	remove: vi.fn(),
-}));
+const { revalidatePath, create, update, remove, assertDarfAendern } =
+	vi.hoisted(() => ({
+		revalidatePath: vi.fn(),
+		create: vi.fn(),
+		update: vi.fn(),
+		remove: vi.fn(),
+		assertDarfAendern: vi.fn(),
+	}));
 
 vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("@/lib/data/session", () => ({ assertDarfAendern }));
 vi.mock("@/lib/data/verkauf", () => ({
 	createVerkaufMitPositionen: create,
 	updateVerkaufMitPositionen: update,
@@ -150,6 +153,17 @@ describe("createVerkaufAction", () => {
 
 		expect(state.message).toContain("kaputt");
 		expect(state.success).toBeUndefined();
+	});
+
+	it("Gäste dürfen nichts anlegen: Meldung statt DB-Aufruf", async () => {
+		assertDarfAendern.mockRejectedValueOnce(
+			new Error("Keine Berechtigung – dein Konto hat nur Leserechte."),
+		);
+
+		const state = await createVerkaufAction({}, formData());
+
+		expect(state.message).toContain("Leserechte");
+		expect(create).not.toHaveBeenCalled();
 	});
 });
 

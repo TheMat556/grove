@@ -15,6 +15,8 @@ import { ProfilForm } from "./profil-form";
 type ProfilDialogProps = {
 	mode: "create" | "edit";
 	profil?: ComponentProps<typeof ProfilForm>["profil"];
+	/** Edit: Rolle als Auswahl statt read-only (nur für Admins). */
+	rolleAenderbar?: boolean;
 	trigger: ReactElement;
 };
 
@@ -23,7 +25,12 @@ type ProfilDialogProps = {
  * Beim Bearbeiten schließt er sich nach Erfolg; beim Anlegen bleibt er offen,
  * damit das generierte Passwort zum Weitergeben sichtbar bleibt.
  */
-export function ProfilDialog({ mode, profil, trigger }: ProfilDialogProps) {
+export function ProfilDialog({
+	mode,
+	profil,
+	rolleAenderbar,
+	trigger,
+}: ProfilDialogProps) {
 	const [open, setOpen] = useAutoOpenNeu({ enabled: mode === "create" });
 	// Stabil halten: sonst re-triggert das Success-State des Formulars den Effect.
 	const close = useCallback(() => setOpen(false), [setOpen]);
@@ -47,6 +54,7 @@ export function ProfilDialog({ mode, profil, trigger }: ProfilDialogProps) {
 				<ProfilForm
 					mode={mode}
 					profil={profil}
+					rolleAenderbar={rolleAenderbar}
 					onSuccess={mode === "edit" ? close : undefined}
 				/>
 			</DialogContent>

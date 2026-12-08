@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { updateEinstellungen } from "@/lib/data/einstellungen";
-import { getCurrentProfilId } from "@/lib/data/session";
+import { assertDarfAendern } from "@/lib/data/session";
 import { einstellungenUpdateSchema } from "@/lib/schemas/einstellungen";
 import type { EntityFormState } from "../_crud/entity-actions";
 
@@ -25,7 +25,7 @@ export async function updateEinstellungenAction(
 
 	try {
 		// Anmeldung prüfen, zusätzlich zum Proxy – wie bei den CRUD-Actions.
-		await getCurrentProfilId();
+		await assertDarfAendern();
 		await updateEinstellungen(parsed.data);
 	} catch (e) {
 		return {

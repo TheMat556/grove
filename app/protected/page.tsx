@@ -35,6 +35,7 @@ import {
 	getReservierungenMitDetails,
 	type ReservierungMitDetails,
 } from "@/lib/data/reservierung";
+import { darfBearbeiten } from "@/lib/data/session";
 import { getStaende } from "@/lib/data/stand";
 import { getVerkaeufeMitDetails } from "@/lib/data/verkauf";
 import { googleMapsUrl } from "@/lib/maps";
@@ -110,15 +111,15 @@ async function Dashboard({
 		);
 	}
 
-	const [reservierungen, verkaeufe, einstellungen, staende] = await Promise.all(
-		[
+	const [reservierungen, verkaeufe, einstellungen, staende, kannBearbeiten] =
+		await Promise.all([
 			getReservierungenMitDetails(selectedId),
 			getVerkaeufeMitDetails(selectedId),
 			// Fehlende Einstellungen dürfen das Dashboard nicht blockieren.
 			getEinstellungen().catch(() => null),
 			getStaende(),
-		],
-	);
+			darfBearbeiten(),
+		]);
 
 	// Stand-Filter aus dem allgemeinen Dashboard-Dropdown (ungültige IDs -> alle).
 	const standId = staende.find((stand) => stand.id === params.stand)?.id;
@@ -218,6 +219,7 @@ async function Dashboard({
 				iconClass="text-amber-600 dark:text-amber-400"
 				reservierungen={faelligeLieferungen}
 				heute={heute}
+				kannBearbeiten={kannBearbeiten}
 			/>
 
 			<FaelligeReservierungen
@@ -228,6 +230,7 @@ async function Dashboard({
 				iconClass="text-sky-600 dark:text-sky-400"
 				reservierungen={faelligeAbholungen}
 				heute={heute}
+				kannBearbeiten={kannBearbeiten}
 			/>
 
 			<Card>
@@ -427,6 +430,7 @@ function FaelligeReservierungen({
 	iconClass,
 	reservierungen,
 	heute,
+	kannBearbeiten,
 }: {
 	titel: string;
 	datumLabel: string;
@@ -435,6 +439,8 @@ function FaelligeReservierungen({
 	iconClass: string;
 	reservierungen: ReservierungMitDetails[];
 	heute: string;
+	/** Gäste sehen die Liste ohne Erledigt-Button (read-only). */
+	kannBearbeiten: boolean;
 }) {
 	return (
 		<Card>
@@ -508,23 +514,25 @@ function FaelligeReservierungen({
 												}
 											/>
 											<KarteButton kunde={reservierung.kunde} />
-											<form action={setzeReservierungStatusAction}>
-												<input
-													type="hidden"
-													name="id"
-													value={reservierung.id}
-												/>
-												<input type="hidden" name="status" value="erfuellt" />
-												<Button
-													type="submit"
-													variant="outline"
-													size="sm"
-													className="text-emerald-700 hover:text-emerald-800 dark:text-emerald-400"
-												>
-													<CheckCircle2 />
-													Erledigt
-												</Button>
-											</form>
+											{kannBearbeiten && (
+												<form action={setzeReservierungStatusAction}>
+													<input
+														type="hidden"
+														name="id"
+														value={reservierung.id}
+													/>
+													<input type="hidden" name="status" value="erfuellt" />
+													<Button
+														type="submit"
+														variant="outline"
+														size="sm"
+														className="text-emerald-700 hover:text-emerald-800 dark:text-emerald-400"
+													>
+														<CheckCircle2 />
+														Erledigt
+													</Button>
+												</form>
+											)}
 										</div>
 									</TableCell>
 								</TableRow>

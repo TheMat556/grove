@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { GoogleAuthButton } from "@/components/google-auth-button";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -40,7 +41,7 @@ export function SignUpForm({
 		}
 
 		try {
-			const { error } = await supabase.auth.signUp({
+			const { data, error } = await supabase.auth.signUp({
 				email,
 				password,
 				options: {
@@ -48,7 +49,12 @@ export function SignUpForm({
 				},
 			});
 			if (error) throw error;
-			router.push("/auth/sign-up-success");
+			// Mit E-Mail-Bestätigung gibt es noch keine Session: Code eingeben.
+			if (data.session) {
+				router.push("/protected");
+			} else {
+				router.push(`/auth/sign-up-success?email=${encodeURIComponent(email)}`);
+			}
 		} catch (error: unknown) {
 			setError(error instanceof Error ? error.message : "An error occurred");
 		} finally {
@@ -106,13 +112,21 @@ export function SignUpForm({
 								{isLoading ? "Creating an account..." : "Sign up"}
 							</Button>
 						</div>
-						<div className="mt-4 text-center text-sm">
-							Already have an account?{" "}
-							<Link href="/auth/login" className="underline underline-offset-4">
-								Login
-							</Link>
-						</div>
 					</form>
+
+					<div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+						<span className="h-px flex-1 bg-border" />
+						oder
+						<span className="h-px flex-1 bg-border" />
+					</div>
+					<GoogleAuthButton />
+
+					<div className="mt-4 text-center text-sm">
+						Already have an account?{" "}
+						<Link href="/auth/login" className="underline underline-offset-4">
+							Login
+						</Link>
+					</div>
 				</CardContent>
 			</Card>
 		</div>

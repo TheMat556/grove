@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
  * Untere Navigation für Mobilgeräte: Start, Kunden, zentraler Anlegen-Button,
  * Verkäufe und Einstellungen. Ab md übernimmt die Sidebar.
  */
-export function MobileNav() {
+export function MobileNav({ kannBearbeiten }: { kannBearbeiten: boolean }) {
 	return (
 		<nav
 			aria-label="Hauptnavigation"
@@ -22,17 +22,22 @@ export function MobileNav() {
 				<NavLink title="Start" url="/protected" icon={Home} />
 				<NavLink title="Kunden" url="/protected/kunden" icon={Users} />
 				<div className="flex min-h-14 items-center justify-center">
-					<NeuLink
-						href="/protected/verkaeufe?neu=1"
-						aria-label="Verkauf erfassen"
-						title="Verkauf erfassen"
-						className={cn(
-							buttonVariants({ size: "icon" }),
-							"size-10 rounded-xl shadow-sm",
-						)}
-					>
-						<Plus className="size-5" />
-					</NeuLink>
+					{kannBearbeiten ? (
+						<NeuLink
+							href="/protected/verkaeufe?neu=1"
+							aria-label="Verkauf erfassen"
+							title="Verkauf erfassen"
+							className={cn(
+								buttonVariants({ size: "icon" }),
+								"size-10 rounded-xl shadow-sm",
+							)}
+						>
+							<Plus className="size-5" />
+						</NeuLink>
+					) : (
+						// Platzhalter hält das 5-Spalten-Raster für Gäste stabil.
+						<span aria-hidden className="size-10" />
+					)}
 				</div>
 				<NavLink title="Verkäufe" url="/protected/verkaeufe" icon={Receipt} />
 				<NavLink

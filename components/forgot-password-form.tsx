@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,14 +16,19 @@ import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
+/**
+ * Fordert die Passwort-zurücksetzen-Mail an (6-stelliger Code) und wechselt
+ * danach auf die Code-/Passwort-Seite. Ob die Adresse existiert, verrät die
+ * Antwort bewusst nicht.
+ */
 export function ForgotPasswordForm({
 	className,
 	...props
 }: React.ComponentPropsWithoutRef<"div">) {
 	const [email, setEmail] = useState("");
 	const [error, setError] = useState<string | null>(null);
-	const [success, setSuccess] = useState(false);
 	const [isLoading, setIsLoading] = useState(false);
+	const router = useRouter();
 
 	const handleForgotPassword = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -31,12 +37,13 @@ export function ForgotPasswordForm({
 		setError(null);
 
 		try {
-			// The url which will be included in the email. This URL needs to be configured in your redirect URLs in the Supabase dashboard at https://supabase.com/dashboard/project/_/auth/url-configuration
 			const { error } = await supabase.auth.resetPasswordForEmail(email, {
+				// Link im Mail-Template; muss in den Redirect-URLs erlaubt sein.
 				redirectTo: `${window.location.origin}/auth/update-password`,
 			});
 			if (error) throw error;
-			setSuccess(true);
+			// Weiter zur Code-Eingabe; die E-Mail wird dort mitgegeben.
+			router.push(`/auth/update-password?email=${encodeURIComponent(email)}`);
 		} catch (error: unknown) {
 			setError(error instanceof Error ? error.message : "An error occurred");
 		} finally {
@@ -46,60 +53,41 @@ export function ForgotPasswordForm({
 
 	return (
 		<div className={cn("flex flex-col gap-6", className)} {...props}>
-			{success ? (
-				<Card>
-					<CardHeader>
-						<CardTitle className="text-2xl">Check Your Email</CardTitle>
-						<CardDescription>Password reset instructions sent</CardDescription>
-					</CardHeader>
-					<CardContent>
-						<p className="text-sm text-muted-foreground">
-							If you registered using your email and password, you will receive
-							a password reset email.
-						</p>
-					</CardContent>
-				</Card>
-			) : (
-				<Card>
-					<CardHeader>
-						<CardTitle className="text-2xl">Reset Your Password</CardTitle>
-						<CardDescription>
-							Type in your email and we&apos;ll send you a link to reset your
-							password
-						</CardDescription>
-					</CardHeader>
-					<CardContent>
-						<form onSubmit={handleForgotPassword}>
-							<div className="flex flex-col gap-6">
-								<div className="grid gap-2">
-									<Label htmlFor="email">Email</Label>
-									<Input
-										id="email"
-										type="email"
-										placeholder="m@example.com"
-										required
-										value={email}
-										onChange={(e) => setEmail(e.target.value)}
-									/>
-								</div>
-								{error && <p className="text-sm text-red-500">{error}</p>}
-								<Button type="submit" className="w-full" disabled={isLoading}>
-									{isLoading ? "Sending..." : "Send reset email"}
-								</Button>
+			<Card>
+				<CardHeader>
+					<CardTitle className="text-2xl">Passwort zurücksetzen</CardTitle>
+					<CardDescription>
+						Gib deine E-Mail-Adresse ein – wir schicken dir einen Code.
+					</CardDescription>
+				</CardHeader>
+				<CardContent>
+					<form onSubmit={handleForgotPassword}>
+						<div className="flex flex-col gap-6">
+							<div className="grid gap-2">
+								<Label htmlFor="email">E-Mail</Label>
+								<Input
+									id="email"
+									type="email"
+									placeholder="m@example.com"
+									required
+									value={email}
+									onChange={(e) => setEmail(e.target.value)}
+								/>
 							</div>
-							<div className="mt-4 text-center text-sm">
-								Already have an account?{" "}
-								<Link
-									href="/auth/login"
-									className="underline underline-offset-4"
-								>
-									Login
-								</Link>
-							</div>
-						</form>
-					</CardContent>
-				</Card>
-			)}
+							{error && <p className="text-sm text-red-500">{error}</p>}
+							<Button type="submit" className="w-full" disabled={isLoading}>
+								{isLoading ? "Wird gesendet…" : "Code senden"}
+							</Button>
+						</div>
+						<div className="mt-4 text-center text-sm">
+							Doch wieder eingefallen?{" "}
+							<Link href="/auth/login" className="underline underline-offset-4">
+								Anmelden
+							</Link>
+						</div>
+					</form>
+				</CardContent>
+			</Card>
 		</div>
 	);
 }

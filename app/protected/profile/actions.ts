@@ -11,12 +11,13 @@ import {
 export type ProfilFormState = EntityFormState;
 
 /**
- * Die Rolle ist beim Bearbeiten read-only und wird bewusst nicht aus dem
- * Formular übernommen; angelegt wird sie beim Anlegen (profilCreateSchema).
+ * Bearbeitbare Felder: Name, Telefon, Aktiv-Status – und die Rolle, die aber
+ * nur für Admins durchgeht (update() entfernt sie sonst; die DB prüft über
+ * trg_rolle_nur_admin noch einmal nach).
  */
 const profilUpdateSchema = profilInsertSchema
 	.partial()
-	.pick({ name: true, telefon: true, aktiv: true });
+	.pick({ name: true, telefon: true, aktiv: true, rolle: true });
 
 /**
  * Ein FormData-Mapping für beide Modi: Felder, die es im jeweiligen Modus nicht
@@ -28,7 +29,8 @@ const mapInput = (formData: FormData) => ({
 	aktiv: formData.get("aktiv") === "on",
 	email: formData.get("email"),
 	passwort: formData.get("passwort"),
-	rolle: formData.get("rolle"),
+	// Leeres Feld -> undefined (Rolle unverändert), nicht null.
+	rolle: formData.get("rolle") || undefined,
 });
 
 const { createAction: createProfilAction, updateAction: updateProfilAction } =
@@ -44,13 +46,17 @@ const { createAction: createProfilAction, updateAction: updateProfilAction } =
 			}
 			return createProfilMitAuth(input);
 		},
-		// Admins dürfen alles, Mitarbeitende nur sich selbst.
+		// Admins dürfen alles, Mitarbeitende nur sich selbst. Die Rolle geht
+		// nur für Admins durch (DB-Trigger prüft zusätzlich).
 		update: async (id, input) => {
 			const current = await getCurrentProfil();
 			if (current.rolle !== "admin" && current.id !== id) {
 				throw new Error("Keine Berechtigung.");
 			}
-			return updateProfil(id, input);
+			// Ohne Admin-Recht wird die Rolle verworfen statt vom Client übernommen.
+			const werte =
+				current.rolle === "admin" ? input : { ...input, rolle: undefined };
+			return updateProfil(id, werte);
 		},
 		labels: { singular: "Profil" },
 		revalidatePath: "/protected/profile",

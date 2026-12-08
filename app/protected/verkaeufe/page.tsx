@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { getKunden } from "@/lib/data/kunde";
 import { getPreisempfehlungenBySaisonId } from "@/lib/data/preisempfehlung";
 import { getProdukte } from "@/lib/data/produkt";
+import { darfBearbeiten } from "@/lib/data/session";
 import { getStaende } from "@/lib/data/stand";
 import type { SuchParams } from "@/lib/filter";
 import { getSaisonSelection } from "@/lib/saison-context";
@@ -34,14 +35,16 @@ async function VerkaeufeInhalt({
 	searchParams: Promise<SuchParams>;
 }) {
 	const { saisons, selectedId } = await getSaisonSelection();
-	const [staende, produkte, kunden, preisempfehlungen] = await Promise.all([
-		getStaende(),
-		getProdukte(),
-		getKunden(),
-		selectedId
-			? getPreisempfehlungenBySaisonId(selectedId)
-			: Promise.resolve([]),
-	]);
+	const [staende, produkte, kunden, preisempfehlungen, kannBearbeiten] =
+		await Promise.all([
+			getStaende(),
+			getProdukte(),
+			getKunden(),
+			selectedId
+				? getPreisempfehlungenBySaisonId(selectedId)
+				: Promise.resolve([]),
+			darfBearbeiten(),
+		]);
 	const preise = Object.fromEntries(
 		preisempfehlungen.map((empfehlung) => [
 			empfehlung.produkt_id,
@@ -73,7 +76,7 @@ async function VerkaeufeInhalt({
 				) : undefined
 			}
 			aktion={
-				selectedId ? (
+				selectedId && kannBearbeiten ? (
 					<VerkaufDialog
 						saisonId={selectedId}
 						staende={staende}

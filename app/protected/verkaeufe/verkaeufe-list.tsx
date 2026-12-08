@@ -11,6 +11,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { darfBearbeiten } from "@/lib/data/session";
 import {
 	getVerkaeufeMitDetails,
 	type VerkaufMitDetails,
@@ -174,6 +175,7 @@ export async function VerkaeufeList({
 
 	const { treffer } = filtereVerkaeufe(verkaeufe, { q, filter: aktiv });
 
+	const kannBearbeiten = await darfBearbeiten();
 	if (treffer.length === 0) {
 		return (
 			<ListeLeer>Keine Verkäufe für Suche oder Filter gefunden.</ListeLeer>
@@ -252,28 +254,32 @@ export async function VerkaeufeList({
 													</Button>
 												}
 											/>
-											<VerkaufDialog
-												saisonId={saisonId}
-												staende={staende}
-												produkte={produkte}
-												preise={preise}
-												kunden={kunden}
-												verkauf={verkauf}
-												trigger={
-													<Button
-														variant="ghost"
-														size="icon-sm"
-														aria-label="Verkauf bearbeiten"
-													>
-														<Pencil />
-													</Button>
-												}
-											/>
-											<ConfirmDeleteForm
-												action={deleteVerkaufAction}
-												id={verkauf.id}
-												entity="Verkauf"
-											/>
+											{kannBearbeiten && (
+												<>
+													<VerkaufDialog
+														saisonId={saisonId}
+														staende={staende}
+														produkte={produkte}
+														preise={preise}
+														kunden={kunden}
+														verkauf={verkauf}
+														trigger={
+															<Button
+																variant="ghost"
+																size="icon-sm"
+																aria-label="Verkauf bearbeiten"
+															>
+																<Pencil />
+															</Button>
+														}
+													/>
+													<ConfirmDeleteForm
+														action={deleteVerkaufAction}
+														id={verkauf.id}
+														entity="Verkauf"
+													/>
+												</>
+											)}
 										</div>
 									</TableCell>
 								</TableRow>
@@ -293,11 +299,13 @@ export async function VerkaeufeList({
 														{teil}
 													</Fragment>
 												))}
-												<ReservierungStatusToggle
-													id={reservierung.id}
-													status={reservierung.status}
-													size="icon-xs"
-												/>
+												{kannBearbeiten && (
+													<ReservierungStatusToggle
+														id={reservierung.id}
+														status={reservierung.status}
+														size="icon-xs"
+													/>
+												)}
 											</div>
 										</TableCell>
 									</TableRow>

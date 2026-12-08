@@ -4,6 +4,7 @@ import { LadeSpinner } from "@/components/lade-spinner";
 import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
 import type { SuchParams } from "@/lib/filter";
+import { NurBearbeiter } from "../_crud/nur-bearbeiter";
 import { ProfilDialog } from "./profil-dialog";
 import { ProfileFilter, ProfileList } from "./profile-list";
 
@@ -26,19 +27,21 @@ export default function ProfilePage({
 					<Suspense fallback={<ListenFilterSkeleton />}>
 						<ProfileFilter searchParams={searchParams} />
 					</Suspense>
-					<ProfilDialog
-						mode="create"
-						trigger={
-							<Button
-								size="lg"
-								aria-label="Profil anlegen"
-								className="shrink-0"
-							>
-								<Plus />
-								<span className="hidden sm:inline">Profil anlegen</span>
-							</Button>
-						}
-					/>
+					<NurBearbeiter>
+						<ProfilDialog
+							mode="create"
+							trigger={
+								<Button
+									size="lg"
+									aria-label="Profil anlegen"
+									className="shrink-0"
+								>
+									<Plus />
+									<span className="hidden sm:inline">Profil anlegen</span>
+								</Button>
+							}
+						/>
+					</NurBearbeiter>
 				</div>
 			</div>
 

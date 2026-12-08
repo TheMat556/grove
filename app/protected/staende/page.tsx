@@ -4,6 +4,7 @@ import { LadeSpinner } from "@/components/lade-spinner";
 import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
 import type { SuchParams } from "@/lib/filter";
+import { NurBearbeiter } from "../_crud/nur-bearbeiter";
 import { StaendeFilter, StaendeList } from "./staende-list";
 import { StandDialog } from "./stand-dialog";
 
@@ -26,15 +27,21 @@ export default function StaendePage({
 					<Suspense fallback={<ListenFilterSkeleton />}>
 						<StaendeFilter searchParams={searchParams} />
 					</Suspense>
-					<StandDialog
-						mode="create"
-						trigger={
-							<Button size="lg" aria-label="Stand anlegen" className="shrink-0">
-								<Plus />
-								<span className="hidden sm:inline">Stand anlegen</span>
-							</Button>
-						}
-					/>
+					<NurBearbeiter>
+						<StandDialog
+							mode="create"
+							trigger={
+								<Button
+									size="lg"
+									aria-label="Stand anlegen"
+									className="shrink-0"
+								>
+									<Plus />
+									<span className="hidden sm:inline">Stand anlegen</span>
+								</Button>
+							}
+						/>
+					</NurBearbeiter>
 				</div>
 			</div>
 

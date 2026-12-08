@@ -4,6 +4,7 @@ import { LadeSpinner } from "@/components/lade-spinner";
 import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
 import { getKunden } from "@/lib/data/kunde";
+import { darfBearbeiten } from "@/lib/data/session";
 import { getStaende } from "@/lib/data/stand";
 import {
 	getVerkaeufeMitDetails,
@@ -70,10 +71,11 @@ async function ReservierungenInhalt({
 	searchParams: Promise<SuchParams>;
 }) {
 	const { saisons, selectedId } = await getSaisonSelection();
-	const [staende, kunden, verkaeufe] = await Promise.all([
+	const [staende, kunden, verkaeufe, kannBearbeiten] = await Promise.all([
 		getStaende(),
 		getKunden(),
 		selectedId ? getVerkaeufeMitDetails(selectedId) : Promise.resolve([]),
+		darfBearbeiten(),
 	]);
 	const saisonName = saisons.find((saison) => saison.id === selectedId)?.name;
 	const bereit = !!selectedId && staende.length > 0;
@@ -104,7 +106,7 @@ async function ReservierungenInhalt({
 				) : undefined
 			}
 			aktion={
-				selectedId ? (
+				selectedId && kannBearbeiten ? (
 					<ReservierungDialog
 						mode="create"
 						saisonId={selectedId}

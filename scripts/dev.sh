@@ -16,6 +16,15 @@ if [ ! -d "node_modules" ]; then
 	bun install
 fi
 
+echo "==> Lade lokale Env (Google-OAuth-Credentials) ..."
+if [ -f ".env.local" ]; then
+	# GoTrue liest env()-Werte aus supabase/config.toml beim Start.
+	set -a
+	# shellcheck disable=SC1091
+	source .env.local
+	set +a
+fi
+
 echo "==> Starte Supabase (Migrations + Seed inkl. Dev-User)..."
 supabase start
 

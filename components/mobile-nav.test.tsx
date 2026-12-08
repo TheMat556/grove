@@ -15,7 +15,7 @@ import { MobileNav } from "./mobile-nav";
 describe("MobileNav", () => {
 	it("marks only the current section as active", () => {
 		currentPath.value = "/protected/kunden";
-		render(<MobileNav />);
+		render(<MobileNav kannBearbeiten />);
 
 		expect(screen.getByRole("link", { name: "Kunden" })).toHaveAttribute(
 			"aria-current",
@@ -27,7 +27,7 @@ describe("MobileNav", () => {
 	});
 
 	it("links to the settings page", () => {
-		render(<MobileNav />);
+		render(<MobileNav kannBearbeiten />);
 
 		expect(screen.getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
 			"href",
@@ -36,18 +36,26 @@ describe("MobileNav", () => {
 	});
 
 	it("hat einen zentralen Plus-Button für neue Verkäufe", () => {
-		render(<MobileNav />);
+		render(<MobileNav kannBearbeiten />);
 
 		expect(
 			screen.getByRole("link", { name: "Verkauf erfassen" }),
 		).toHaveAttribute("href", "/protected/verkaeufe?neu=1");
 	});
 
+	it("zeigt Gästen keinen Plus-Button", () => {
+		render(<MobileNav kannBearbeiten={false} />);
+
+		expect(
+			screen.queryByRole("link", { name: "Verkauf erfassen" }),
+		).not.toBeInTheDocument();
+	});
+
 	it("öffnet auf der Verkäufe-Seite den Dialog per Event statt zu navigieren", () => {
 		currentPath.value = "/protected/verkaeufe";
 		const handler = vi.fn();
 		window.addEventListener(NEU_DIALOG_EVENT, handler);
-		render(<MobileNav />);
+		render(<MobileNav kannBearbeiten />);
 
 		fireEvent.click(screen.getByRole("link", { name: "Verkauf erfassen" }));
 

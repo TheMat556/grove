@@ -11,6 +11,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { getProdukte } from "@/lib/data/produkt";
+import { darfBearbeiten } from "@/lib/data/session";
 import {
 	type FilterEingabe,
 	filtereZeilen,
@@ -90,6 +91,7 @@ export async function ProdukteList({
 
 	const { treffer } = filtereProdukte(produkte, { q, filter: aktiv });
 
+	const kannBearbeiten = await darfBearbeiten();
 	if (treffer.length === 0) {
 		return (
 			<ListeLeer>Keine Produkte für Suche oder Filter gefunden.</ListeLeer>
@@ -104,7 +106,9 @@ export async function ProdukteList({
 						<TableHead>Bezeichnung</TableHead>
 						<TableHead>Art</TableHead>
 						<TableHead>Größe</TableHead>
-						<TableHead className="text-right">Aktion</TableHead>
+						{kannBearbeiten && (
+							<TableHead className="text-right">Aktion</TableHead>
+						)}
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -117,28 +121,30 @@ export async function ProdukteList({
 							<TableCell>
 								{produkt.von_cm}–{produkt.bis_cm} cm
 							</TableCell>
-							<TableCell>
-								<div className="flex justify-end gap-2">
-									<ProduktDialog
-										mode="edit"
-										produkt={produkt}
-										trigger={
-											<Button
-												variant="ghost"
-												size="icon-sm"
-												aria-label="Produkt bearbeiten"
-											>
-												<Pencil />
-											</Button>
-										}
-									/>
-									<ConfirmDeleteForm
-										action={deleteProduktAction}
-										id={produkt.id}
-										entity="Produkt"
-									/>
-								</div>
-							</TableCell>
+							{kannBearbeiten && (
+								<TableCell>
+									<div className="flex justify-end gap-2">
+										<ProduktDialog
+											mode="edit"
+											produkt={produkt}
+											trigger={
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													aria-label="Produkt bearbeiten"
+												>
+													<Pencil />
+												</Button>
+											}
+										/>
+										<ConfirmDeleteForm
+											action={deleteProduktAction}
+											id={produkt.id}
+											entity="Produkt"
+										/>
+									</div>
+								</TableCell>
+							)}
 						</TableRow>
 					))}
 				</TableBody>

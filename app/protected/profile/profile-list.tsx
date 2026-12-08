@@ -11,6 +11,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { getProfile } from "@/lib/data/profil";
+import { darfBearbeiten, getCurrentProfil } from "@/lib/data/session";
 import {
 	type FilterDefinition,
 	type FilterEingabe,
@@ -19,14 +20,11 @@ import {
 	leseSuchZustand,
 	type SuchParams,
 } from "@/lib/filter";
+import { ROLLE_LABELS, rolleLabel } from "@/lib/schemas/profil";
 import { ProfilDialog } from "./profil-dialog";
 
 const PROFILE_FILTER_KEYS = ["rolle", "status"] as const;
 
-const ROLLEN_LABELS: Record<string, string> = {
-	admin: "Admin",
-	mitarbeiter: "Mitarbeitend",
-};
 const STATUS_LABELS: Record<string, string> = {
 	aktiv: "Aktiv",
 	inaktiv: "Inaktiv",
@@ -46,7 +44,7 @@ function filtereProfile(profile: Profil[], { q, filter }: FilterEingabe) {
 				suche: (profil) => [
 					profil.name,
 					profil.telefon,
-					ROLLEN_LABELS[profilRolle(profil)],
+					rolleLabel(profilRolle(profil)),
 					STATUS_LABELS[profilStatus(profil)],
 				],
 				filter: { rolle: profilRolle, status: profilStatus },
@@ -56,7 +54,7 @@ function filtereProfile(profile: Profil[], { q, filter }: FilterEingabe) {
 			{
 				key: "rolle",
 				label: "Rolle",
-				optionen: filterOptionen(profile, profilRolle, ROLLEN_LABELS),
+				optionen: filterOptionen(profile, profilRolle, ROLLE_LABELS),
 			},
 			{
 				key: "status",
@@ -120,6 +118,10 @@ export async function ProfileList({
 
 	const { treffer } = filtereProfile(profile, { q, filter: aktiv });
 
+	// Gäste sehen die Liste read-only; nur Admins dürfen Rollen ändern.
+	const kannBearbeiten = await darfBearbeiten();
+	const rolleAenderbar = (await getCurrentProfil()).rolle === "admin";
+
 	// Bewusst ohne Anlegen und Löschen: tb_profil.id == auth.users.id.
 	// Profile entstehen beim Sign-up (DB-Trigger), Löschen würde den Auth-User
 	// mitentfernen (FK ON DELETE CASCADE).
@@ -136,33 +138,38 @@ export async function ProfileList({
 						<TableHead>Rolle</TableHead>
 						<TableHead>Telefon</TableHead>
 						<TableHead>Status</TableHead>
-						<TableHead className="text-right">Aktion</TableHead>
+						{kannBearbeiten && (
+							<TableHead className="text-right">Aktion</TableHead>
+						)}
 					</TableRow>
 				</TableHeader>
 				<TableBody>
 					{treffer.map((profil) => (
 						<TableRow key={profil.id}>
 							<TableCell className="font-medium">{profil.name}</TableCell>
-							<TableCell>{ROLLEN_LABELS[profilRolle(profil)]}</TableCell>
+							<TableCell>{rolleLabel(profilRolle(profil))}</TableCell>
 							<TableCell>{profil.telefon ?? "–"}</TableCell>
 							<TableCell>{STATUS_LABELS[profilStatus(profil)]}</TableCell>
-							<TableCell>
-								<div className="flex justify-end gap-2">
-									<ProfilDialog
-										mode="edit"
-										profil={profil}
-										trigger={
-											<Button
-												variant="ghost"
-												size="icon-sm"
-												aria-label="Profil bearbeiten"
-											>
-												<Pencil />
-											</Button>
-										}
-									/>
-								</div>
-							</TableCell>
+							{kannBearbeiten && (
+								<TableCell>
+									<div className="flex justify-end gap-2">
+										<ProfilDialog
+											mode="edit"
+											profil={profil}
+											rolleAenderbar={rolleAenderbar}
+											trigger={
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													aria-label="Profil bearbeiten"
+												>
+													<Pencil />
+												</Button>
+											}
+										/>
+									</div>
+								</TableCell>
+							)}
 						</TableRow>
 					))}
 				</TableBody>

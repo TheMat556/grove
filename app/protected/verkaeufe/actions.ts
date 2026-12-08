@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { assertDarfAendern } from "@/lib/data/session";
 import {
 	createVerkaufMitPositionen,
 	deleteVerkaufMitPositionen,
@@ -73,6 +74,7 @@ async function createVerkaufAction(
 	const { positionen, ...kopf } = parsed.data;
 
 	try {
+		await assertDarfAendern();
 		const verkauf = await createVerkaufMitPositionen(
 			{ ...kopf, reservierung_id: null, preis_gesamt: preisGesamt(positionen) },
 			positionen,
@@ -104,6 +106,7 @@ async function updateVerkaufAction(
 
 	let verkauf: Tables<"tb_verkauf">;
 	try {
+		await assertDarfAendern();
 		verkauf = await updateVerkaufMitPositionen(id.data, kopf, positionen);
 	} catch (e) {
 		return {
@@ -123,6 +126,7 @@ async function deleteVerkaufAction(formData: FormData): Promise<void> {
 	const id = uuidSchema.safeParse(formData.get("id"));
 	if (!id.success) return;
 
+	await assertDarfAendern();
 	await deleteVerkaufMitPositionen(id.data);
 	revalidatePath("/protected/verkaeufe");
 }

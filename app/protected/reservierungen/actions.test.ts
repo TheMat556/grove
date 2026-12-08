@@ -15,7 +15,7 @@ const { revalidatePath, data, createMitVerkauf, createKunde } = vi.hoisted(
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/data/session", () => ({
-	getCurrentProfilId: vi.fn().mockResolvedValue("profil-1"),
+	assertDarfAendern: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/data/kunde", () => ({ createKunde }));
 vi.mock("@/lib/data/reservierung", () => ({

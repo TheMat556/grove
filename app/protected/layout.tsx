@@ -11,7 +11,9 @@ import {
 	SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { darfBearbeiten } from "@/lib/data/session";
 import { cn } from "@/lib/utils";
+import { NurBearbeiter } from "./_crud/nur-bearbeiter";
 
 export default function ProtectedLayout({
 	children,
@@ -24,7 +26,9 @@ export default function ProtectedLayout({
 				<AppSidebar />
 			</Suspense>
 			<SidebarInset className="min-w-0">
-				<MobileNav />
+				<Suspense fallback={null}>
+					<MobileNavMitRechten />
+				</Suspense>
 				<header className="flex h-12 shrink-0 items-center gap-2 bg-transparent">
 					<div className="flex w-full items-center gap-1 px-3 lg:gap-2 lg:px-4">
 						<SidebarTrigger className="-ml-1" />
@@ -32,7 +36,9 @@ export default function ProtectedLayout({
 							orientation="vertical"
 							className="mr-2 data-[orientation=vertical]:h-6"
 						/>
-						<CreateMenu />
+						<NurBearbeiter>
+							<CreateMenu />
+						</NurBearbeiter>
 						<div className="ml-auto flex items-center gap-2">
 							<Suspense fallback={<Skeleton className="h-7 w-36 sm:w-44" />}>
 								<SaisonSwitcher />
@@ -53,4 +59,9 @@ export default function ProtectedLayout({
 			</SidebarInset>
 		</SidebarProvider>
 	);
+}
+
+/** Untere Navigation; der zentrale Anlegen-Button entfällt für Gäste. */
+async function MobileNavMitRechten() {
+	return <MobileNav kannBearbeiten={await darfBearbeiten()} />;
 }

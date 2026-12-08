@@ -99,7 +99,8 @@ export async function createTestProfil(
 		throw error;
 	}
 
-	return data!;
+	// E-Mail mitliefern, damit Tests sich per signInWithPassword anmelden können.
+	return { ...data!, email };
 }
 
 /**

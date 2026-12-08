@@ -25,6 +25,7 @@
 *.pem
 .idea
 .opencode
+.tmp
 
 # debug
 npm-debug.log*

@@ -9,7 +9,7 @@ import {
 	deleteReservierung,
 	updateReservierung,
 } from "@/lib/data/reservierung";
-import { getCurrentProfilId } from "@/lib/data/session";
+import { assertDarfAendern } from "@/lib/data/session";
 import { uuidSchema } from "@/lib/schemas/common";
 import { kundeInsertSchema } from "@/lib/schemas/kunde";
 import {
@@ -113,6 +113,7 @@ async function createReservierungAction(
 		: parsed.data;
 
 	try {
+		await assertDarfAendern();
 		if (verkaufId.success) {
 			await createReservierungMitVerkauf(daten, verkaufId.data);
 		} else {
@@ -164,7 +165,7 @@ async function setzeReservierungStatusAction(
 	const status = listenStatusSchema.safeParse(formData.get("status"));
 	if (!id.success || !status.success) return;
 
-	await getCurrentProfilId();
+	await assertDarfAendern();
 	await updateReservierung(id.data, { status: status.data });
 
 	revalidatePath("/protected");

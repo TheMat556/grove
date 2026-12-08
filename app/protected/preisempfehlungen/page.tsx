@@ -4,6 +4,7 @@ import { LadeSpinner } from "@/components/lade-spinner";
 import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
 import { getProdukte } from "@/lib/data/produkt";
+import { darfBearbeiten } from "@/lib/data/session";
 import type { SuchParams } from "@/lib/filter";
 import { getSaisonSelection } from "@/lib/saison-context";
 import { SaisonBereich } from "../_crud/saison-bereich";
@@ -34,7 +35,10 @@ async function PreisempfehlungenInhalt({
 	searchParams: Promise<SuchParams>;
 }) {
 	const { saisons, selectedId } = await getSaisonSelection();
-	const produkte = await getProdukte();
+	const [produkte, kannBearbeiten] = await Promise.all([
+		getProdukte(),
+		darfBearbeiten(),
+	]);
 	const saisonName = saisons.find((saison) => saison.id === selectedId)?.name;
 	const bereit = !!selectedId && produkte.length > 0;
 
@@ -61,7 +65,7 @@ async function PreisempfehlungenInhalt({
 				) : undefined
 			}
 			aktion={
-				selectedId ? (
+				selectedId && kannBearbeiten ? (
 					<PreisempfehlungDialog
 						mode="create"
 						saisonId={selectedId}
