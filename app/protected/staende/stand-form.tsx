@@ -39,7 +39,7 @@ export function StandForm({ mode, stand, onSuccess }: StandFormProps) {
 				<Input
 					id={`${mode}-bezeichnung`}
 					name="bezeichnung"
-					placeholder="z. B. Obst & Gemüse"
+					placeholder="z. B. Karlsplatz"
 					defaultValue={stand?.bezeichnung}
 					aria-invalid={!!state.errors?.bezeichnung}
 				/>
