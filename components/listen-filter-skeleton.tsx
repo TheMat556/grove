@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
  */
 export function ListenFilterSkeleton() {
 	return (
-		<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:w-auto sm:flex-none">
+		<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
 			<Skeleton className="h-9 min-w-0 flex-1 rounded-lg sm:w-64" />
 			<Skeleton className="h-9 w-20 rounded-lg" />
 			<Skeleton className="hidden h-4 w-14 sm:block" />

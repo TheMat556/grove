@@ -155,13 +155,13 @@ export function ListenFilter({
 	return (
 		<div
 			className={cn(
-				"flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:w-auto sm:flex-none",
+				"flex min-w-0 flex-1 flex-wrap items-center gap-2",
 				className,
 			)}
 		>
 			<form
 				aria-label="Suchen"
-				className="relative min-w-0 flex-1 sm:w-64 sm:flex-none"
+				className="relative min-w-0 flex-1 sm:w-64"
 				onSubmit={(event) => {
 					event.preventDefault();
 					clearTimeout(timer.current);
