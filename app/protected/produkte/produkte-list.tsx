@@ -16,15 +16,13 @@ import {
 	filtereZeilen,
 	filterOptionen,
 	leseSuchZustand,
-	restlicheParams,
-	SUCH_PARAM,
 	type SuchParams,
 } from "@/lib/filter";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
 import { deleteProduktAction } from "./actions";
 import { ProduktDialog } from "./produkt-dialog";
 
-export const PRODUKTE_FILTER_KEYS = ["art"] as const;
+const PRODUKTE_FILTER_KEYS = ["art"] as const;
 
 type Produkt = Awaited<ReturnType<typeof getProdukte>>[number];
 
@@ -46,8 +44,7 @@ async function ladeProdukte(searchParams: Promise<SuchParams>) {
 	const [produkte, params] = await Promise.all([getProdukte(), searchParams]);
 	return {
 		produkte,
-		params,
-		...leseSuchZustand(params, PRODUKTE_FILTER_KEYS),
+		...leseSuchZustand(params, PRODUKTE_FILTER_KEYS, ["error"]),
 	};
 }
 
@@ -57,7 +54,7 @@ export async function ProdukteFilter({
 }: {
 	searchParams: Promise<SuchParams>;
 }) {
-	const { produkte, params, q, aktiv } = await ladeProdukte(searchParams);
+	const { produkte, q, aktiv, weitere } = await ladeProdukte(searchParams);
 	if (produkte.length === 0) return null;
 
 	const { treffer, optionen } = filtereProdukte(produkte, { q, filter: aktiv });
@@ -70,11 +67,7 @@ export async function ProdukteFilter({
 			aktiv={aktiv}
 			treffer={treffer.length}
 			gesamt={produkte.length}
-			weitereParams={restlicheParams(params, [
-				SUCH_PARAM,
-				...PRODUKTE_FILTER_KEYS,
-				"error",
-			])}
+			weitereParams={weitere}
 		/>
 	);
 }

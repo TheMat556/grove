@@ -16,15 +16,13 @@ import {
 	filtereZeilen,
 	filterOptionen,
 	leseSuchZustand,
-	restlicheParams,
-	SUCH_PARAM,
 	type SuchParams,
 } from "@/lib/filter";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
 import { deleteStandAction } from "./actions";
 import { StandDialog } from "./stand-dialog";
 
-export const STAENDE_FILTER_KEYS = ["ort"] as const;
+const STAENDE_FILTER_KEYS = ["ort"] as const;
 
 function filtereStaende(
 	staende: StandMitStandort[],
@@ -55,7 +53,6 @@ async function ladeStaende(searchParams: Promise<SuchParams>) {
 	]);
 	return {
 		staende,
-		params,
 		...leseSuchZustand(params, STAENDE_FILTER_KEYS),
 	};
 }
@@ -66,7 +63,7 @@ export async function StaendeFilter({
 }: {
 	searchParams: Promise<SuchParams>;
 }) {
-	const { staende, params, q, aktiv } = await ladeStaende(searchParams);
+	const { staende, q, aktiv, weitere } = await ladeStaende(searchParams);
 	if (staende.length === 0) return null;
 
 	const { treffer, optionen } = filtereStaende(staende, { q, filter: aktiv });
@@ -79,10 +76,7 @@ export async function StaendeFilter({
 			aktiv={aktiv}
 			treffer={treffer.length}
 			gesamt={staende.length}
-			weitereParams={restlicheParams(params, [
-				SUCH_PARAM,
-				...STAENDE_FILTER_KEYS,
-			])}
+			weitereParams={weitere}
 		/>
 	);
 }

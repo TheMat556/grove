@@ -17,14 +17,12 @@ import {
 	filtereZeilen,
 	filterOptionen,
 	leseSuchZustand,
-	restlicheParams,
-	SUCH_PARAM,
 	type SuchParams,
 } from "@/lib/filter";
 import { formatIsoDatum, istAktiv } from "@/lib/saison";
 import { SaisonDialog } from "./saison-dialog";
 
-export const SAISONS_FILTER_KEYS = ["status"] as const;
+const SAISONS_FILTER_KEYS = ["status"] as const;
 
 const STATUS_LABELS = { aktiv: "Aktiv", inaktiv: "Inaktiv" };
 
@@ -51,7 +49,6 @@ async function ladeSaisons(searchParams: Promise<SuchParams>) {
 	const [saisons, params] = await Promise.all([getSaisons(), searchParams]);
 	return {
 		saisons,
-		params,
 		...leseSuchZustand(params, SAISONS_FILTER_KEYS),
 	};
 }
@@ -62,7 +59,7 @@ export async function SaisonsFilter({
 }: {
 	searchParams: Promise<SuchParams>;
 }) {
-	const { saisons, params, q, aktiv } = await ladeSaisons(searchParams);
+	const { saisons, q, aktiv, weitere } = await ladeSaisons(searchParams);
 	if (saisons.length === 0) return null;
 
 	const { treffer, optionen } = filtereSaisons(saisons, { q, filter: aktiv });
@@ -75,10 +72,7 @@ export async function SaisonsFilter({
 			aktiv={aktiv}
 			treffer={treffer.length}
 			gesamt={saisons.length}
-			weitereParams={restlicheParams(params, [
-				SUCH_PARAM,
-				...SAISONS_FILTER_KEYS,
-			])}
+			weitereParams={weitere}
 		/>
 	);
 }

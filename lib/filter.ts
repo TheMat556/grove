@@ -18,7 +18,7 @@ export type FilterOption = {
 	/** Anzeigetext, z. B. „Baum“ statt „baum“. */
 	label: string;
 	/** Anzahl der Zeilen mit diesem Wert (vor dem Filtern gezählt). */
-	anzahl?: number;
+	anzahl: number;
 };
 
 /** Eine Filtergruppe im Dropdown, z. B. „Art“ mit Baum/Kreuz. */
@@ -41,30 +41,29 @@ export function paramWerte(wert: ParamWert): string[] {
 	return [...new Set(liste.map((eintrag) => eintrag.trim()).filter(Boolean))];
 }
 
-/** Liest die aktiven Filterwerte für die angegebenen Schlüssel. */
-export function leseFilter(
-	params: SuchParams,
-	keys: readonly string[],
-): Record<string, string[]> {
-	return Object.fromEntries(keys.map((key) => [key, paramWerte(params[key])]));
-}
-
-/** Anzahl gesetzter Filterwerte über alle Gruppen. */
-export function anzahlFilter(filter: Record<string, string[]>): number {
-	return Object.values(filter).reduce(
-		(summe, werte) => summe + werte.length,
-		0,
-	);
-}
-
 /** Suchbegriff und aktive Filterwerte einer Listen-Seite. */
 export type FilterEingabe = { q?: string; filter: Record<string, string[]> };
 
-/** Suchbegriff (`q`) und aktive Filterwerte aus den Query-Parametern lesen. */
-export function leseSuchZustand(params: SuchParams, keys: readonly string[]) {
+/**
+ * Suchbegriff (`q`), aktive Filterwerte und übrige Query-Parameter lesen.
+ * `zusaetzlicheAusschluesse` enthält weitere Parameter, die nicht in `weitere`
+ * gehören (z. B. die Fehlermeldung der Import-Seite).
+ */
+export function leseSuchZustand(
+	params: SuchParams,
+	keys: readonly string[],
+	zusaetzlicheAusschluesse: readonly string[] = [],
+) {
 	return {
 		q: paramWert(params[SUCH_PARAM]) ?? "",
-		aktiv: leseFilter(params, keys),
+		aktiv: Object.fromEntries(
+			keys.map((key) => [key, paramWerte(params[key])]),
+		),
+		weitere: restlicheParams(params, [
+			SUCH_PARAM,
+			...keys,
+			...zusaetzlicheAusschluesse,
+		]),
 	};
 }
 
@@ -88,7 +87,7 @@ export type ZeilenSuche<T> = {
 	 * Wert je Filtergruppe. Die Werte einer Gruppe werden ODER-verknüpft,
 	 * verschiedene Gruppen UND-verknüpft.
 	 */
-	filter?: Record<string, (zeile: T) => string | null | undefined>;
+	filter: Record<string, (zeile: T) => string | null | undefined>;
 };
 
 /**
@@ -118,8 +117,8 @@ export function filtereZeilen<T>(
 
 		for (const [key, werte] of Object.entries(filter)) {
 			if (werte.length === 0) continue;
-			const wert = normalisiere(filterWert?.[key]?.(zeile));
-			if (!werte.some((eintrag) => normalisiere(eintrag) === wert)) {
+			const wert = filterWert[key](zeile) ?? "";
+			if (!werte.some((eintrag) => filterWertGleich(eintrag, wert))) {
 				return false;
 			}
 		}
@@ -133,13 +132,12 @@ export function restlicheParams(
 	params: SuchParams,
 	ausschluss: readonly string[],
 ): Record<string, string> {
-	const rest: Record<string, string> = {};
-	for (const [key, wert] of Object.entries(params)) {
-		if (ausschluss.includes(key)) continue;
-		const erster = paramWert(wert);
-		if (erster) rest[key] = erster;
-	}
-	return rest;
+	return Object.fromEntries(
+		Object.entries(params)
+			.filter(([key]) => !ausschluss.includes(key))
+			.map(([key, wert]) => [key, paramWert(wert)])
+			.filter((eintrag): eintrag is [string, string] => Boolean(eintrag[1])),
+	);
 }
 
 /** Baut die Listen-URL aus Suchbegriff, aktiven Filtern und übrigen Parametern. */
@@ -160,14 +158,18 @@ export function listeUrl(
 	return query ? `${pathname}?${query}` : pathname;
 }
 
-/** Prüft, ob ein Filterwert aktiv ist – normalisiert wie filtereZeilen. */
+/** Gleichheit von Filterwerten – normalisiert wie filtereZeilen. */
+const filterWertGleich = (a: string, b: string) =>
+	normalisiere(a) === normalisiere(b);
+
+/** Prüft, ob ein Filterwert aktiv ist. */
 export function istFilterAktiv(
 	filter: Record<string, string[]>,
 	key: string,
 	value: string,
 ): boolean {
-	return (filter[key] ?? []).some(
-		(eintrag) => normalisiere(eintrag) === normalisiere(value),
+	return (filter[key] ?? []).some((eintrag) =>
+		filterWertGleich(eintrag, value),
 	);
 }
 
@@ -179,7 +181,7 @@ export function schalteFilter(
 ): Record<string, string[]> {
 	const aktuell = filter[key] ?? [];
 	const neu = istFilterAktiv(filter, key, value)
-		? aktuell.filter((eintrag) => normalisiere(eintrag) !== normalisiere(value))
+		? aktuell.filter((eintrag) => !filterWertGleich(eintrag, value))
 		: [...aktuell, value];
 	return { ...filter, [key]: neu };
 }

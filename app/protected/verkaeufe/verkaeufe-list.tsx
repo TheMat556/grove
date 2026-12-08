@@ -21,8 +21,6 @@ import {
 	filtereZeilen,
 	filterOptionen,
 	leseSuchZustand,
-	restlicheParams,
-	SUCH_PARAM,
 	type SuchParams,
 } from "@/lib/filter";
 import { formatIsoDatum } from "@/lib/saison";
@@ -40,7 +38,7 @@ import {
 import { VerkaufDialog } from "./verkauf-dialog";
 import { VerkaufUebersichtDialog } from "./verkauf-uebersicht-dialog";
 
-export const VERKAEUFE_FILTER_KEYS = ["stand", "reservierung"] as const;
+const VERKAEUFE_FILTER_KEYS = ["stand", "reservierung"] as const;
 
 function artikelText(positionen: VerkaufMitDetails["positionen"]) {
 	return (
@@ -110,7 +108,6 @@ async function ladeVerkaeufe(
 	]);
 	return {
 		verkaeufe,
-		params,
 		...leseSuchZustand(params, VERKAEUFE_FILTER_KEYS),
 	};
 }
@@ -123,7 +120,7 @@ export async function VerkaeufeFilter({
 	saisonId: string;
 	searchParams: Promise<SuchParams>;
 }) {
-	const { verkaeufe, params, q, aktiv } = await ladeVerkaeufe(
+	const { verkaeufe, q, aktiv, weitere } = await ladeVerkaeufe(
 		saisonId,
 		searchParams,
 	);
@@ -142,10 +139,7 @@ export async function VerkaeufeFilter({
 			aktiv={aktiv}
 			treffer={treffer.length}
 			gesamt={verkaeufe.length}
-			weitereParams={restlicheParams(params, [
-				SUCH_PARAM,
-				...VERKAEUFE_FILTER_KEYS,
-			])}
+			weitereParams={weitere}
 		/>
 	);
 }
@@ -204,24 +198,20 @@ export async function VerkaeufeList({
 						const teile: ReactNode[] = [];
 						if (reservierung) {
 							teile.push(
-								<span key="kunde">{reservierung.kunde?.name ?? "–"}</span>,
-								<span key="versand">
-									{versandLabel(reservierung.versandart)}
-								</span>,
-								<span key="datum">
-									{formatIsoDatum(reservierung.geplantes_datum)}
-								</span>,
-								<StatusBadge key="status" status={reservierung.status} />,
+								<span>{reservierung.kunde?.name ?? "–"}</span>,
+								<span>{versandLabel(reservierung.versandart)}</span>,
+								<span>{formatIsoDatum(reservierung.geplantes_datum)}</span>,
+								<StatusBadge status={reservierung.status} />,
 							);
 							if (reservierung.anzahlungsbetrag !== null) {
 								teile.push(
-									<span key="anzahlung">
+									<span>
 										Anzahlung {euroFormat.format(reservierung.anzahlungsbetrag)}
 									</span>,
 								);
 							}
 							teile.push(
-								<span key="offen" className="font-medium text-foreground">
+								<span className="font-medium text-foreground">
 									Offen{" "}
 									{euroFormat.format(
 										offenerBetrag(

@@ -17,13 +17,11 @@ import {
 	filtereZeilen,
 	filterOptionen,
 	leseSuchZustand,
-	restlicheParams,
-	SUCH_PARAM,
 	type SuchParams,
 } from "@/lib/filter";
 import { ProfilDialog } from "./profil-dialog";
 
-export const PROFILE_FILTER_KEYS = ["rolle", "status"] as const;
+const PROFILE_FILTER_KEYS = ["rolle", "status"] as const;
 
 const ROLLEN_LABELS: Record<string, string> = {
 	admin: "Admin",
@@ -47,7 +45,7 @@ function filtereProfile(profile: Profil[], { q, filter }: FilterEingabe) {
 			{
 				suche: (profil) => [
 					profil.name,
-					profil.telefon ?? "",
+					profil.telefon,
 					ROLLEN_LABELS[profilRolle(profil)],
 					STATUS_LABELS[profilStatus(profil)],
 				],
@@ -73,7 +71,6 @@ async function ladeProfile(searchParams: Promise<SuchParams>) {
 	const [profile, params] = await Promise.all([getProfile(), searchParams]);
 	return {
 		profile,
-		params,
 		...leseSuchZustand(params, PROFILE_FILTER_KEYS),
 	};
 }
@@ -84,7 +81,7 @@ export async function ProfileFilter({
 }: {
 	searchParams: Promise<SuchParams>;
 }) {
-	const { profile, params, q, aktiv } = await ladeProfile(searchParams);
+	const { profile, q, aktiv, weitere } = await ladeProfile(searchParams);
 	if (profile.length === 0) return null;
 
 	const { treffer, definitionen } = filtereProfile(profile, {
@@ -100,10 +97,7 @@ export async function ProfileFilter({
 			aktiv={aktiv}
 			treffer={treffer.length}
 			gesamt={profile.length}
-			weitereParams={restlicheParams(params, [
-				SUCH_PARAM,
-				...PROFILE_FILTER_KEYS,
-			])}
+			weitereParams={weitere}
 		/>
 	);
 }

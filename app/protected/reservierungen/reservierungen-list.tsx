@@ -20,8 +20,6 @@ import {
 	filtereZeilen,
 	filterOptionen,
 	leseSuchZustand,
-	restlicheParams,
-	SUCH_PARAM,
 	type SuchParams,
 } from "@/lib/filter";
 import { formatIsoDatum } from "@/lib/saison";
@@ -37,7 +35,7 @@ import { ReservierungDialog } from "./reservierung-dialog";
 import { ReservierungUebersichtDialog } from "./reservierung-uebersicht-dialog";
 import { ReservierungStatusToggle } from "./status-toggle";
 
-export const RESERVIERUNGEN_FILTER_KEYS = ["status", "stand"] as const;
+const RESERVIERUNGEN_FILTER_KEYS = ["status", "stand"] as const;
 
 function filtereReservierungen(
 	reservierungen: ReservierungMitDetails[],
@@ -93,7 +91,6 @@ async function ladeReservierungen(
 	]);
 	return {
 		reservierungen,
-		params,
 		...leseSuchZustand(params, RESERVIERUNGEN_FILTER_KEYS),
 	};
 }
@@ -106,7 +103,7 @@ export async function ReservierungenFilter({
 	saisonId: string;
 	searchParams: Promise<SuchParams>;
 }) {
-	const { reservierungen, params, q, aktiv } = await ladeReservierungen(
+	const { reservierungen, q, aktiv, weitere } = await ladeReservierungen(
 		saisonId,
 		searchParams,
 	);
@@ -125,10 +122,7 @@ export async function ReservierungenFilter({
 			aktiv={aktiv}
 			treffer={treffer.length}
 			gesamt={reservierungen.length}
-			weitereParams={restlicheParams(params, [
-				SUCH_PARAM,
-				...RESERVIERUNGEN_FILTER_KEYS,
-			])}
+			weitereParams={weitere}
 		/>
 	);
 }

@@ -17,7 +17,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
-	anzahlFilter,
 	type FilterDefinition,
 	istFilterAktiv,
 	listeUrl,
@@ -32,12 +31,6 @@ const filterSchluessel = (filter: Record<string, string[]>) =>
 			.filter(([, werte]) => werte.length > 0)
 			.map(([key, werte]) => [key, [...werte].sort()]),
 	);
-
-/** Vergleicht zwei Filterzustände; leere Gruppen zählen als nicht gesetzt. */
-const filterGleich = (
-	a: Record<string, string[]>,
-	b: Record<string, string[]>,
-) => filterSchluessel(a) === filterSchluessel(b);
 
 export type ListenFilterProps = {
 	/** Aktueller Suchbegriff aus der URL. */
@@ -90,7 +83,8 @@ export function ListenFilter({
 	// aber während unserer eigenen Navigation die neuere lokale Auswahl behalten.
 	useEffect(() => {
 		if (pending) return;
-		if (filterGleich(aktiv, letzteFilter.current)) return;
+		if (filterSchluessel(aktiv) === filterSchluessel(letzteFilter.current))
+			return;
 		letzteFilter.current = aktiv;
 		setFilter(aktiv);
 	}, [aktiv, pending]);
@@ -155,7 +149,7 @@ export function ListenFilter({
 		navigiere(wert, leer);
 	};
 
-	const aktiveFilter = anzahlFilter(filter);
+	const aktiveFilter = Object.values(filter).flat().length;
 	const gefiltert = aktiveFilter > 0 || wert.trim() !== "";
 
 	return (
@@ -225,11 +219,9 @@ export function ListenFilter({
 										}
 									>
 										<span className="flex-1">{option.label}</span>
-										{option.anzahl !== undefined && (
-											<span className="text-xs text-muted-foreground">
-												{option.anzahl}
-											</span>
-										)}
+										<span className="text-xs text-muted-foreground">
+											{option.anzahl}
+										</span>
 									</DropdownMenuCheckboxItem>
 								))}
 							</DropdownMenuGroup>

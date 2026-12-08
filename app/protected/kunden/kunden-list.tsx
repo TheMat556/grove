@@ -16,15 +16,13 @@ import {
 	filtereZeilen,
 	filterOptionen,
 	leseSuchZustand,
-	restlicheParams,
-	SUCH_PARAM,
 	type SuchParams,
 } from "@/lib/filter";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
 import { deleteKundeAction } from "./actions";
 import { KundeDialog } from "./kunde-dialog";
 
-export const KUNDEN_FILTER_KEYS = ["typ"] as const;
+const KUNDEN_FILTER_KEYS = ["typ"] as const;
 
 const TYP_LABELS = { firma: "Firma", privat: "Privat" };
 
@@ -56,7 +54,6 @@ async function ladeKunden(searchParams: Promise<SuchParams>) {
 	const [kunden, params] = await Promise.all([getKunden(), searchParams]);
 	return {
 		kunden,
-		params,
 		...leseSuchZustand(params, KUNDEN_FILTER_KEYS),
 	};
 }
@@ -67,7 +64,7 @@ export async function KundenFilter({
 }: {
 	searchParams: Promise<SuchParams>;
 }) {
-	const { kunden, params, q, aktiv } = await ladeKunden(searchParams);
+	const { kunden, q, aktiv, weitere } = await ladeKunden(searchParams);
 	if (kunden.length === 0) return null;
 
 	const { treffer, optionen } = filtereKunden(kunden, { q, filter: aktiv });
@@ -80,10 +77,7 @@ export async function KundenFilter({
 			aktiv={aktiv}
 			treffer={treffer.length}
 			gesamt={kunden.length}
-			weitereParams={restlicheParams(params, [
-				SUCH_PARAM,
-				...KUNDEN_FILTER_KEYS,
-			])}
+			weitereParams={weitere}
 		/>
 	);
 }

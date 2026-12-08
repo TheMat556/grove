@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-	anzahlFilter,
 	filtereZeilen,
 	filterOptionen,
 	istFilterAktiv,
-	leseFilter,
 	leseSuchZustand,
 	listeUrl,
 	normalisiere,
@@ -61,29 +59,28 @@ describe("paramWerte", () => {
 	});
 });
 
-describe("leseFilter", () => {
-	it("liest nur die angegebenen Schlüssel als Liste", () => {
-		expect(
-			leseFilter({ art: "Baum", ort: ["Wien", "Graz"] }, ["art", "ort"]),
-		).toEqual({
-			art: ["Baum"],
-			ort: ["Wien", "Graz"],
-		});
-	});
-});
-
-describe("anzahlFilter", () => {
-	it("zählt gesetzte Werte über alle Gruppen", () => {
-		expect(anzahlFilter({ art: ["Baum"], ort: [] })).toBe(1);
-		expect(anzahlFilter({})).toBe(0);
-	});
-});
-
 describe("leseSuchZustand", () => {
-	it("liest Suchbegriff und aktive Filter auf einmal", () => {
-		expect(leseSuchZustand({ q: " tanne ", typ: ["Baum"] }, ["typ"])).toEqual({
+	it("liest Suchbegriff, Filterschlüssel und übrige Parameter", () => {
+		expect(
+			leseSuchZustand({ q: " tanne ", typ: ["Baum"], ort: "Wien" }, ["typ"]),
+		).toEqual({
 			q: "tanne",
 			aktiv: { typ: ["Baum"] },
+			weitere: { ort: "Wien" },
+		});
+	});
+
+	it("blendet zusätzlich angegebene Parameter aus", () => {
+		expect(
+			leseSuchZustand(
+				{ q: "tanne", art: "Baum", error: "kaputt", neu: "1" },
+				["art"],
+				["error"],
+			),
+		).toEqual({
+			q: "tanne",
+			aktiv: { art: ["Baum"] },
+			weitere: { neu: "1" },
 		});
 	});
 });
@@ -183,6 +180,10 @@ describe("restlicheParams", () => {
 				"art",
 			]),
 		).toEqual({ neu: "1" });
+	});
+
+	it("übernimmt den ersten Wert eines Mehrfach-Parameters", () => {
+		expect(restlicheParams({ sort: ["a", "b"] }, [])).toEqual({ sort: "a" });
 	});
 });
 

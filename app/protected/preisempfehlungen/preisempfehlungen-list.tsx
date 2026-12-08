@@ -16,8 +16,6 @@ import {
 	filtereZeilen,
 	filterOptionen,
 	leseSuchZustand,
-	restlicheParams,
-	SUCH_PARAM,
 	type SuchParams,
 } from "@/lib/filter";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
@@ -25,7 +23,7 @@ import { euroFormat } from "../verkaeufe/format";
 import { deletePreisempfehlungAction } from "./actions";
 import { PreisempfehlungDialog } from "./preisempfehlung-dialog";
 
-export const PREISEMPFEHLUNGEN_FILTER_KEYS = ["art"] as const;
+const PREISEMPFEHLUNGEN_FILTER_KEYS = ["art"] as const;
 
 type Preisempfehlung = Awaited<
 	ReturnType<typeof getPreisempfehlungenBySaisonId>
@@ -70,7 +68,6 @@ async function ladePreisempfehlungen(
 	return {
 		empfehlungen,
 		produktById: new Map(produkte.map((produkt) => [produkt.id, produkt])),
-		params,
 		...leseSuchZustand(params, PREISEMPFEHLUNGEN_FILTER_KEYS),
 	};
 }
@@ -85,7 +82,7 @@ export async function PreisempfehlungenFilter({
 	produkte: ProduktOption[];
 	searchParams: Promise<SuchParams>;
 }) {
-	const { empfehlungen, produktById, params, q, aktiv } =
+	const { empfehlungen, produktById, q, aktiv, weitere } =
 		await ladePreisempfehlungen(saisonId, produkte, searchParams);
 	if (empfehlungen.length === 0) return null;
 
@@ -103,10 +100,7 @@ export async function PreisempfehlungenFilter({
 			aktiv={aktiv}
 			treffer={treffer.length}
 			gesamt={empfehlungen.length}
-			weitereParams={restlicheParams(params, [
-				SUCH_PARAM,
-				...PREISEMPFEHLUNGEN_FILTER_KEYS,
-			])}
+			weitereParams={weitere}
 		/>
 	);
 }
