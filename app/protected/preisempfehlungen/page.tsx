@@ -102,6 +102,7 @@ async function PreisempfehlungenInhalt({
 				<PreisempfehlungenList
 					saisonId={selectedId}
 					produkte={produkte}
+					freieProdukte={freieProdukte}
 					empfehlungen={empfehlungen}
 					searchParams={searchParams}
 				/>

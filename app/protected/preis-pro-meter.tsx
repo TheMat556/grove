@@ -29,7 +29,11 @@ import {
 	preisProMeterProTag,
 } from "@/lib/preis-pro-meter";
 import { formatIsoDatum } from "@/lib/saison";
-import { type UmsatzZeitraum, ZEITRAUM_OPTIONEN } from "@/lib/umsatz";
+import {
+	UMSATZ_ZEITRAEUME,
+	type UmsatzZeitraum,
+	zeitraumGrenze,
+} from "@/lib/umsatz";
 import { euroFormat } from "./verkaeufe/format";
 
 const meterFormat = new Intl.NumberFormat("de-DE", {
@@ -49,15 +53,14 @@ export function PreisProMeterCard({
 }) {
 	const [zeitraum, setZeitraum] = useState<UmsatzZeitraum>("woche");
 	const saisonTage = preisProMeterProTag(verkaeufe);
-	const tage = preisProMeterProTag(verkaeufe, zeitraum);
-	const gesamt = saisonTage.reduce(
-		(summe, tag) => ({
-			meter: summe.meter + tag.meter,
-			umsatz: summe.umsatz + tag.umsatz,
-		}),
-		{ meter: 0, umsatz: 0 },
-	);
-	const durchschnitt = gesamt.meter > 0 ? gesamt.umsatz / gesamt.meter : 0;
+	// Der Zeitraum begrenzt nur die Anzeige; die Saison-Kennzahl bleibt vollständig.
+	const grenze = zeitraumGrenze(zeitraum);
+	const tage = grenze
+		? saisonTage.filter((tag) => tag.datum >= grenze)
+		: saisonTage;
+	const gesamtMeter = saisonTage.reduce((summe, tag) => summe + tag.meter, 0);
+	const gesamtUmsatz = saisonTage.reduce((summe, tag) => summe + tag.umsatz, 0);
+	const durchschnitt = gesamtMeter > 0 ? gesamtUmsatz / gesamtMeter : 0;
 
 	return (
 		<Card>
@@ -75,7 +78,7 @@ export function PreisProMeterCard({
 						</CardDescription>
 					</div>
 					<Select
-						items={ZEITRAUM_OPTIONEN}
+						items={UMSATZ_ZEITRAEUME}
 						value={zeitraum}
 						onValueChange={(next) =>
 							next && setZeitraum(next as UmsatzZeitraum)
@@ -85,7 +88,7 @@ export function PreisProMeterCard({
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent align="end">
-							{ZEITRAUM_OPTIONEN.map((option) => (
+							{UMSATZ_ZEITRAEUME.map((option) => (
 								<SelectItem key={option.value} value={option.value}>
 									{option.label}
 								</SelectItem>

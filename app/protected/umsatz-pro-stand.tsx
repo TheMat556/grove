@@ -17,10 +17,10 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import {
+	UMSATZ_ZEITRAEUME,
 	type UmsatzVerkauf,
 	type UmsatzZeitraum,
 	umsatzProStand,
-	ZEITRAUM_OPTIONEN,
 } from "@/lib/umsatz";
 import { euroFormat } from "./verkaeufe/format";
 
@@ -52,7 +52,7 @@ export function UmsatzProStandCard({ verkaeufe }: UmsatzProStandCardProps) {
 						</CardDescription>
 					</div>
 					<Select
-						items={ZEITRAUM_OPTIONEN}
+						items={UMSATZ_ZEITRAEUME}
 						value={zeitraum}
 						onValueChange={(next) =>
 							next && setZeitraum(next as UmsatzZeitraum)
@@ -62,7 +62,7 @@ export function UmsatzProStandCard({ verkaeufe }: UmsatzProStandCardProps) {
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent align="end">
-							{ZEITRAUM_OPTIONEN.map((option) => (
+							{UMSATZ_ZEITRAEUME.map((option) => (
 								<SelectItem key={option.value} value={option.value}>
 									{option.label}
 								</SelectItem>

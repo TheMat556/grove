@@ -1,19 +1,14 @@
 import { toIsoDate } from "@/lib/saison";
 
+/** Zeitraum-Auswahl für die Umsatz- und Meterpreis-Karten. */
 export const UMSATZ_ZEITRAEUME = [
-	{ wert: "heute", label: "Heute" },
-	{ wert: "dreiTage", label: "Letzte 3 Tage" },
-	{ wert: "woche", label: "Letzte Woche" },
-	{ wert: "gesamt", label: "Gesamte Saison" },
+	{ value: "heute", label: "Heute" },
+	{ value: "dreiTage", label: "Letzte 3 Tage" },
+	{ value: "woche", label: "Letzte Woche" },
+	{ value: "gesamt", label: "Gesamte Saison" },
 ] as const;
 
-export type UmsatzZeitraum = (typeof UMSATZ_ZEITRAEUME)[number]["wert"];
-
-/** Auswahl-Optionen für Zeitraum-Selects (Wert + Anzeigetext). */
-export const ZEITRAUM_OPTIONEN = UMSATZ_ZEITRAEUME.map(({ wert, label }) => ({
-	value: wert,
-	label,
-}));
+export type UmsatzZeitraum = (typeof UMSATZ_ZEITRAEUME)[number]["value"];
 
 export type UmsatzVerkauf = {
 	stand_id: string;

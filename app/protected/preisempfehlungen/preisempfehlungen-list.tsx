@@ -10,7 +10,6 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import type { getPreisempfehlungenBySaisonId } from "@/lib/data/preisempfehlung";
 import { darfBearbeiten } from "@/lib/data/session";
 import {
 	type FilterEingabe,
@@ -19,6 +18,7 @@ import {
 	leseSuchZustand,
 	type SuchParams,
 } from "@/lib/filter";
+import type { Preisempfehlung } from "@/lib/schemas/preisempfehlung";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
 import { euroFormat } from "../verkaeufe/format";
 import { deletePreisempfehlungAction } from "./actions";
@@ -26,9 +26,6 @@ import { PreisempfehlungDialog } from "./preisempfehlung-dialog";
 
 const PREISEMPFEHLUNGEN_FILTER_KEYS = ["art"] as const;
 
-type Preisempfehlung = Awaited<
-	ReturnType<typeof getPreisempfehlungenBySaisonId>
->[number];
 type ProduktOption = { id: string; art: string; bezeichnung: string };
 
 function filterePreisempfehlungen(
@@ -108,11 +105,14 @@ export async function PreisempfehlungenFilter({
 export async function PreisempfehlungenList({
 	saisonId,
 	produkte,
+	freieProdukte,
 	empfehlungen,
 	searchParams,
 }: {
 	saisonId: string;
 	produkte: ProduktOption[];
+	/** Produkte ohne Preisempfehlung in dieser Saison (für den Bearbeiten-Dialog). */
+	freieProdukte: ProduktOption[];
 	empfehlungen: Preisempfehlung[];
 	searchParams: Promise<SuchParams>;
 }) {
@@ -135,11 +135,6 @@ export async function PreisempfehlungenList({
 	});
 
 	const kannBearbeiten = await darfBearbeiten();
-	// Je Produkt eine Empfehlung pro Saison (DB-Constraint): im Bearbeiten-Dialog
-	// nur freie Produkte plus das aktuell gewählte anbieten.
-	const belegteProduktIds = new Set(
-		empfehlungen.map((empfehlung) => empfehlung.produkt_id),
-	);
 	if (treffer.length === 0) {
 		return (
 			<ListeLeer>
@@ -164,11 +159,10 @@ export async function PreisempfehlungenList({
 				<TableBody>
 					{treffer.map((empfehlung) => {
 						const produkt = produktById.get(empfehlung.produkt_id);
-						const waehlbareProdukte = produkte.filter(
-							(option) =>
-								option.id === empfehlung.produkt_id ||
-								!belegteProduktIds.has(option.id),
-						);
+						// Je Produkt eine Empfehlung pro Saison: aktuelles plus freie.
+						const waehlbareProdukte = produkt
+							? [produkt, ...freieProdukte]
+							: freieProdukte;
 
 						return (
 							<TableRow key={empfehlung.id}>
