@@ -69,4 +69,28 @@ describe("EmailOtpForm", () => {
 		);
 		expect(await screen.findByText(/Neuer Code/)).toBeInTheDocument();
 	});
+
+	it("blockiert Doppelklick, solange der Versand läuft", async () => {
+		let antwort: (wert: { error: null }) => void = () => {};
+		resend.mockReturnValue(
+			new Promise((resolve) => {
+				antwort = resolve;
+			}),
+		);
+		render(<EmailOtpForm email="neu@test.test" />);
+
+		fireEvent.click(screen.getByRole("button", { name: /erneut senden/i }));
+
+		const sendend = screen.getByRole("button", { name: "Wird gesendet…" });
+		expect(sendend).toBeDisabled();
+		fireEvent.click(sendend);
+		expect(resend).toHaveBeenCalledTimes(1);
+
+		antwort({ error: null });
+		await waitFor(() =>
+			expect(
+				screen.getByRole("button", { name: /erneut senden/i }),
+			).toBeEnabled(),
+		);
+	});
 });

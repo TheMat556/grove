@@ -33,6 +33,9 @@ export function UpdatePasswordForm({
 	const [password, setPassword] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
+	// Recovery-Code ist nach erfolgreicher Prüfung verbraucht; ein zweiter
+	// Passwort-Versuch darf ihn nicht erneut einlösen.
+	const [codeGeprueft, setCodeGeprueft] = useState(false);
 	const router = useRouter();
 
 	const handleUpdatePassword = async (e: FormEvent) => {
@@ -42,13 +45,14 @@ export function UpdatePasswordForm({
 		setError(null);
 
 		try {
-			if (email) {
+			if (email && !codeGeprueft) {
 				const { error } = await supabase.auth.verifyOtp({
 					email,
 					token: code.trim(),
 					type: "recovery",
 				});
 				if (error) throw error;
+				setCodeGeprueft(true);
 			}
 
 			const { error } = await supabase.auth.updateUser({ password });

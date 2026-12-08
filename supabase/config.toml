@@ -254,8 +254,6 @@ otp_expiry = 3600
 # pass = "env(SMTP_PASS)"          # bei Resend: der API-Key
 # admin_email = "env(SMTP_FROM)"   # Absender, z. B. no-reply@grove.de
 # sender_name = "Grove"
-# admin_email = "admin@email.com"
-# sender_name = "Admin"
 
 # Bestätigungs-E-Mail der Registrierung: enthält den 6-stelligen Code
 # ({{ .Token }}) zum Eingeben in der App und zusätzlich den Link

@@ -77,4 +77,32 @@ describe("UpdatePasswordForm", () => {
 		);
 		expect(verifyOtp).not.toHaveBeenCalled();
 	});
+
+	it("nach geprüftem Code: korrigierter Versuch braucht kein zweites verifyOtp", async () => {
+		verifyOtp.mockResolvedValue({ error: null });
+		updateUser
+			.mockResolvedValueOnce({ error: new Error("Password is too weak") })
+			.mockResolvedValueOnce({ error: null });
+		render(<UpdatePasswordForm email="neu@test.test" />);
+
+		fireEvent.change(screen.getByLabelText("Code aus der E-Mail"), {
+			target: { value: "123456" },
+		});
+		passwortEingeben();
+
+		expect(await screen.findByText(/too weak/)).toBeInTheDocument();
+
+		fireEvent.change(screen.getByLabelText("Neues Passwort"), {
+			target: { value: "besseresPasswort123" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Passwort speichern" }));
+
+		await waitFor(() =>
+			expect(updateUser).toHaveBeenLastCalledWith({
+				password: "besseresPasswort123",
+			}),
+		);
+		expect(verifyOtp).toHaveBeenCalledTimes(1);
+		expect(push).toHaveBeenCalledWith("/protected");
+	});
 });

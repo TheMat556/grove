@@ -21,6 +21,7 @@ export function EmailOtpForm({ email }: EmailOtpFormProps) {
 	const [fehler, setFehler] = useState<string | null>(null);
 	const [hinweis, setHinweis] = useState<string | null>(null);
 	const [laeuft, setLaeuft] = useState(false);
+	const [sendet, setSendet] = useState(false);
 
 	const bestaetigen = async (event: FormEvent) => {
 		event.preventDefault();
@@ -46,21 +47,26 @@ export function EmailOtpForm({ email }: EmailOtpFormProps) {
 	};
 
 	const erneutSenden = async () => {
+		setSendet(true);
 		setFehler(null);
 		setHinweis(null);
 
-		const supabase = createClient();
-		const { error } = await supabase.auth.resend({
-			type: "signup",
-			email,
-		});
+		try {
+			const supabase = createClient();
+			const { error } = await supabase.auth.resend({
+				type: "signup",
+				email,
+			});
 
-		if (error) {
-			setFehler(error.message);
-			return;
+			if (error) {
+				setFehler(error.message);
+				return;
+			}
+
+			setHinweis("Neuer Code unterwegs – bitte E-Mail prüfen.");
+		} finally {
+			setSendet(false);
 		}
-
-		setHinweis("Neuer Code unterwegs – bitte E-Mail prüfen.");
 	};
 
 	return (
@@ -92,8 +98,9 @@ export function EmailOtpForm({ email }: EmailOtpFormProps) {
 				variant="link"
 				className="self-center text-sm"
 				onClick={erneutSenden}
+				disabled={sendet}
 			>
-				Code erneut senden
+				{sendet ? "Wird gesendet…" : "Code erneut senden"}
 			</Button>
 		</form>
 	);
