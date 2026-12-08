@@ -11,14 +11,3 @@ CREATE TABLE TB_EINSTELLUNGEN (
 
 -- Default-Zeile anlegen, damit getEinstellungen() ohne Sonderfall liest.
 INSERT INTO tb_einstellungen DEFAULT VALUES;
-
--- Gäste lesen, nur Admins und Mitarbeitende schreiben (fn_darf_aendern()).
-ALTER TABLE TB_EINSTELLUNGEN ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Einstellungen lesen für Angemeldete" ON TB_EINSTELLUNGEN
-	FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY "Einstellungen anlegen für Mitarbeitende und Admins" ON TB_EINSTELLUNGEN
-	FOR INSERT WITH CHECK (fn_darf_aendern());
-CREATE POLICY "Einstellungen ändern für Mitarbeitende und Admins" ON TB_EINSTELLUNGEN
-	FOR UPDATE USING (fn_darf_aendern()) WITH CHECK (fn_darf_aendern());
-CREATE POLICY "Einstellungen löschen für Mitarbeitende und Admins" ON TB_EINSTELLUNGEN
-	FOR DELETE USING (fn_darf_aendern());

@@ -28,23 +28,21 @@ export default function KundenPage({
 					<Suspense fallback={<ListenFilterSkeleton />}>
 						<KundenFilter searchParams={searchParams} />
 					</Suspense>
-					<Suspense fallback={null}>
-						<NurBearbeiter>
-							<KundeDialog
-								mode="create"
-								trigger={
-									<Button
-										size="lg"
-										aria-label="Kunde anlegen"
-										className="shrink-0"
-									>
-										<Plus />
-										<span className="hidden sm:inline">Kunde anlegen</span>
-									</Button>
-								}
-							/>
-						</NurBearbeiter>
-					</Suspense>
+					<NurBearbeiter>
+						<KundeDialog
+							mode="create"
+							trigger={
+								<Button
+									size="lg"
+									aria-label="Kunde anlegen"
+									className="shrink-0"
+								>
+									<Plus />
+									<span className="hidden sm:inline">Kunde anlegen</span>
+								</Button>
+							}
+						/>
+					</NurBearbeiter>
 				</div>
 			</div>
 

@@ -27,23 +27,21 @@ export default function ProfilePage({
 					<Suspense fallback={<ListenFilterSkeleton />}>
 						<ProfileFilter searchParams={searchParams} />
 					</Suspense>
-					<Suspense fallback={null}>
-						<NurBearbeiter>
-							<ProfilDialog
-								mode="create"
-								trigger={
-									<Button
-										size="lg"
-										aria-label="Profil anlegen"
-										className="shrink-0"
-									>
-										<Plus />
-										<span className="hidden sm:inline">Profil anlegen</span>
-									</Button>
-								}
-							/>
-						</NurBearbeiter>
-					</Suspense>
+					<NurBearbeiter>
+						<ProfilDialog
+							mode="create"
+							trigger={
+								<Button
+									size="lg"
+									aria-label="Profil anlegen"
+									className="shrink-0"
+								>
+									<Plus />
+									<span className="hidden sm:inline">Profil anlegen</span>
+								</Button>
+							}
+						/>
+					</NurBearbeiter>
 				</div>
 			</div>
 

@@ -28,23 +28,21 @@ export default function SaisonsPage({
 					<Suspense fallback={<ListenFilterSkeleton />}>
 						<SaisonsFilter searchParams={searchParams} />
 					</Suspense>
-					<Suspense fallback={null}>
-						<NurBearbeiter>
-							<SaisonDialog
-								mode="create"
-								trigger={
-									<Button
-										size="lg"
-										aria-label="Saison anlegen"
-										className="shrink-0"
-									>
-										<Plus />
-										<span className="hidden sm:inline">Saison anlegen</span>
-									</Button>
-								}
-							/>
-						</NurBearbeiter>
-					</Suspense>
+					<NurBearbeiter>
+						<SaisonDialog
+							mode="create"
+							trigger={
+								<Button
+									size="lg"
+									aria-label="Saison anlegen"
+									className="shrink-0"
+								>
+									<Plus />
+									<span className="hidden sm:inline">Saison anlegen</span>
+								</Button>
+							}
+						/>
+					</NurBearbeiter>
 				</div>
 			</div>
 

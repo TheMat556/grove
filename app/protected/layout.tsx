@@ -36,11 +36,9 @@ export default function ProtectedLayout({
 							orientation="vertical"
 							className="mr-2 data-[orientation=vertical]:h-6"
 						/>
-						<Suspense fallback={null}>
-							<NurBearbeiter>
-								<CreateMenu />
-							</NurBearbeiter>
-						</Suspense>
+						<NurBearbeiter>
+							<CreateMenu />
+						</NurBearbeiter>
 						<div className="ml-auto flex items-center gap-2">
 							<Suspense fallback={<Skeleton className="h-7 w-36 sm:w-44" />}>
 								<SaisonSwitcher />

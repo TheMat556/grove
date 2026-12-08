@@ -27,23 +27,21 @@ export default function StaendePage({
 					<Suspense fallback={<ListenFilterSkeleton />}>
 						<StaendeFilter searchParams={searchParams} />
 					</Suspense>
-					<Suspense fallback={null}>
-						<NurBearbeiter>
-							<StandDialog
-								mode="create"
-								trigger={
-									<Button
-										size="lg"
-										aria-label="Stand anlegen"
-										className="shrink-0"
-									>
-										<Plus />
-										<span className="hidden sm:inline">Stand anlegen</span>
-									</Button>
-								}
-							/>
-						</NurBearbeiter>
-					</Suspense>
+					<NurBearbeiter>
+						<StandDialog
+							mode="create"
+							trigger={
+								<Button
+									size="lg"
+									aria-label="Stand anlegen"
+									className="shrink-0"
+								>
+									<Plus />
+									<span className="hidden sm:inline">Stand anlegen</span>
+								</Button>
+							}
+						/>
+					</NurBearbeiter>
 				</div>
 			</div>
 

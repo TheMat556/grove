@@ -20,15 +20,11 @@ import {
 	leseSuchZustand,
 	type SuchParams,
 } from "@/lib/filter";
+import { ROLLE_LABELS, rolleLabel } from "@/lib/schemas/profil";
 import { ProfilDialog } from "./profil-dialog";
 
 const PROFILE_FILTER_KEYS = ["rolle", "status"] as const;
 
-const ROLLEN_LABELS: Record<string, string> = {
-	admin: "Admin",
-	mitarbeiter: "Mitarbeitend",
-	gast: "Gast",
-};
 const STATUS_LABELS: Record<string, string> = {
 	aktiv: "Aktiv",
 	inaktiv: "Inaktiv",
@@ -48,7 +44,7 @@ function filtereProfile(profile: Profil[], { q, filter }: FilterEingabe) {
 				suche: (profil) => [
 					profil.name,
 					profil.telefon,
-					ROLLEN_LABELS[profilRolle(profil)],
+					rolleLabel(profilRolle(profil)),
 					STATUS_LABELS[profilStatus(profil)],
 				],
 				filter: { rolle: profilRolle, status: profilStatus },
@@ -58,7 +54,7 @@ function filtereProfile(profile: Profil[], { q, filter }: FilterEingabe) {
 			{
 				key: "rolle",
 				label: "Rolle",
-				optionen: filterOptionen(profile, profilRolle, ROLLEN_LABELS),
+				optionen: filterOptionen(profile, profilRolle, ROLLE_LABELS),
 			},
 			{
 				key: "status",
@@ -124,8 +120,7 @@ export async function ProfileList({
 
 	// Gäste sehen die Liste read-only; nur Admins dürfen Rollen ändern.
 	const kannBearbeiten = await darfBearbeiten();
-	const rolleAenderbar =
-		kannBearbeiten && (await getCurrentProfil()).rolle === "admin";
+	const rolleAenderbar = (await getCurrentProfil()).rolle === "admin";
 
 	// Bewusst ohne Anlegen und Löschen: tb_profil.id == auth.users.id.
 	// Profile entstehen beim Sign-up (DB-Trigger), Löschen würde den Auth-User
@@ -152,7 +147,7 @@ export async function ProfileList({
 					{treffer.map((profil) => (
 						<TableRow key={profil.id}>
 							<TableCell className="font-medium">{profil.name}</TableCell>
-							<TableCell>{ROLLEN_LABELS[profilRolle(profil)]}</TableCell>
+							<TableCell>{rolleLabel(profilRolle(profil))}</TableCell>
 							<TableCell>{profil.telefon ?? "–"}</TableCell>
 							<TableCell>{STATUS_LABELS[profilStatus(profil)]}</TableCell>
 							{kannBearbeiten && (

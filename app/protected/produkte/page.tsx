@@ -44,23 +44,21 @@ export default function ProduktePage({
 					<Suspense fallback={<ListenFilterSkeleton />}>
 						<ProdukteFilter searchParams={searchParams} />
 					</Suspense>
-					<Suspense fallback={null}>
-						<NurBearbeiter>
-							<ProduktDialog
-								mode="create"
-								trigger={
-									<Button
-										size="lg"
-										aria-label="Produkt anlegen"
-										className="shrink-0"
-									>
-										<Plus />
-										<span className="hidden sm:inline">Produkt anlegen</span>
-									</Button>
-								}
-							/>
-						</NurBearbeiter>
-					</Suspense>
+					<NurBearbeiter>
+						<ProduktDialog
+							mode="create"
+							trigger={
+								<Button
+									size="lg"
+									aria-label="Produkt anlegen"
+									className="shrink-0"
+								>
+									<Plus />
+									<span className="hidden sm:inline">Produkt anlegen</span>
+								</Button>
+							}
+						/>
+					</NurBearbeiter>
 				</div>
 			</div>
 

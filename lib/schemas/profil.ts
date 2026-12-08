@@ -11,6 +11,20 @@ export const profilSchema = z.object({
 	erstellt_am: z.string().datetime(),
 });
 
+export type Rolle = z.infer<typeof profilSchema>["rolle"];
+
+/** Anzeige-Labels der Rollen – eine Quelle für Liste, Filter und Formular. */
+export const ROLLE_LABELS: Record<Rolle, string> = {
+	gast: "Gast",
+	mitarbeiter: "Mitarbeitend",
+	admin: "Admin",
+};
+
+/** Label zur Rolle; unbekannte Werte (Alt-Daten) fallen auf den Rohwert zurück. */
+export function rolleLabel(rolle: string): string {
+	return ROLLE_LABELS[rolle as Rolle] ?? rolle;
+}
+
 export const profilInsertSchema = profilSchema.omit({
 	id: true,
 	erstellt_am: true,

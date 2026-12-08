@@ -9,6 +9,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { erzeugePasswort } from "@/lib/passwort";
+import { ROLLE_LABELS, rolleLabel } from "@/lib/schemas/profil";
 import { selectClasses } from "../_crud/select-classes";
 import { useServerForm } from "../_crud/use-server-form";
 import {
@@ -18,16 +19,6 @@ import {
 } from "./actions";
 
 const initialState: ProfilFormState = {};
-
-const ROLLE_OPTIONS = [
-	{ value: "gast", label: "Gast (nur lesend)" },
-	{ value: "mitarbeiter", label: "Mitarbeitend" },
-	{ value: "admin", label: "Admin" },
-] as const;
-
-const ROLLE_LABELS = Object.fromEntries(
-	ROLLE_OPTIONS.map(({ value, label }) => [value, label]),
-);
 
 type ProfilFormValues = {
 	id: string;
@@ -155,7 +146,7 @@ export function ProfilForm({
 						defaultValue={profil?.rolle ?? "mitarbeiter"}
 						aria-invalid={!!state.errors?.rolle}
 					>
-						{ROLLE_OPTIONS.map(({ value, label }) => (
+						{Object.entries(ROLLE_LABELS).map(([value, label]) => (
 							<option key={value} value={value}>
 								{label}
 							</option>
@@ -166,7 +157,7 @@ export function ProfilForm({
 			) : (
 				/* Ohne Admin-Rechte bleibt die Rolle beim Bearbeiten read-only. */
 				<p className="text-sm text-muted-foreground">
-					Rolle: {ROLLE_LABELS[profil?.rolle ?? ""] ?? profil?.rolle}
+					Rolle: {rolleLabel(profil?.rolle ?? "")}
 				</p>
 			)}
 
