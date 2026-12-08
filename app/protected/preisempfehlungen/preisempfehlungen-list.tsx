@@ -1,4 +1,6 @@
 import { Pencil } from "lucide-react";
+import { ListeLeer } from "@/components/liste-leer";
+import { ListenFilter } from "@/components/listen-filter";
 import { Button } from "@/components/ui/button";
 import {
 	Table,
@@ -9,20 +11,115 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { getPreisempfehlungenBySaisonId } from "@/lib/data/preisempfehlung";
+import {
+	type FilterEingabe,
+	filtereZeilen,
+	filterOptionen,
+	leseSuchZustand,
+	type SuchParams,
+} from "@/lib/filter";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
 import { euroFormat } from "../verkaeufe/format";
 import { deletePreisempfehlungAction } from "./actions";
 import { PreisempfehlungDialog } from "./preisempfehlung-dialog";
 
+const PREISEMPFEHLUNGEN_FILTER_KEYS = ["art"] as const;
+
+type Preisempfehlung = Awaited<
+	ReturnType<typeof getPreisempfehlungenBySaisonId>
+>[number];
+type ProduktOption = { id: string; art: string; bezeichnung: string };
+
+function filterePreisempfehlungen(
+	empfehlungen: Preisempfehlung[],
+	produktById: Map<string, ProduktOption>,
+	{ q, filter }: FilterEingabe,
+) {
+	const produkt = (produktId: string) => produktById.get(produktId);
+
+	return {
+		treffer: filtereZeilen(
+			empfehlungen,
+			{ q, filter },
+			{
+				suche: (empfehlung) => [
+					produkt(empfehlung.produkt_id)?.bezeichnung,
+					produkt(empfehlung.produkt_id)?.art,
+				],
+				filter: { art: (empfehlung) => produkt(empfehlung.produkt_id)?.art },
+			},
+		),
+		optionen: filterOptionen(
+			empfehlungen,
+			(empfehlung) => produkt(empfehlung.produkt_id)?.art,
+		),
+	};
+}
+
+async function ladePreisempfehlungen(
+	saisonId: string,
+	produkte: ProduktOption[],
+	searchParams: Promise<SuchParams>,
+) {
+	const [empfehlungen, params] = await Promise.all([
+		getPreisempfehlungenBySaisonId(saisonId),
+		searchParams,
+	]);
+	return {
+		empfehlungen,
+		produktById: new Map(produkte.map((produkt) => [produkt.id, produkt])),
+		...leseSuchZustand(params, PREISEMPFEHLUNGEN_FILTER_KEYS),
+	};
+}
+
+/** Suchfeld und Filter für die Kopfzeile. */
+export async function PreisempfehlungenFilter({
+	saisonId,
+	produkte,
+	searchParams,
+}: {
+	saisonId: string;
+	produkte: ProduktOption[];
+	searchParams: Promise<SuchParams>;
+}) {
+	const { empfehlungen, produktById, q, aktiv, weitere } =
+		await ladePreisempfehlungen(saisonId, produkte, searchParams);
+	if (empfehlungen.length === 0) return null;
+
+	const { treffer, optionen } = filterePreisempfehlungen(
+		empfehlungen,
+		produktById,
+		{ q, filter: aktiv },
+	);
+
+	return (
+		<ListenFilter
+			q={q}
+			platzhalter="Preisempfehlungen durchsuchen…"
+			definitionen={[{ key: "art", label: "Art", optionen }]}
+			aktiv={aktiv}
+			treffer={treffer.length}
+			gesamt={empfehlungen.length}
+			weitereParams={weitere}
+		/>
+	);
+}
+
 /** Preisempfehlungen der gewählten Saison mit Produktname. */
 export async function PreisempfehlungenList({
 	saisonId,
 	produkte,
+	searchParams,
 }: {
 	saisonId: string;
-	produkte: Array<{ id: string; art: string; bezeichnung: string }>;
+	produkte: ProduktOption[];
+	searchParams: Promise<SuchParams>;
 }) {
-	const empfehlungen = await getPreisempfehlungenBySaisonId(saisonId);
+	const { empfehlungen, produktById, q, aktiv } = await ladePreisempfehlungen(
+		saisonId,
+		produkte,
+		searchParams,
+	);
 
 	if (empfehlungen.length === 0) {
 		return (
@@ -32,7 +129,18 @@ export async function PreisempfehlungenList({
 		);
 	}
 
-	const produktById = new Map(produkte.map((produkt) => [produkt.id, produkt]));
+	const { treffer } = filterePreisempfehlungen(empfehlungen, produktById, {
+		q,
+		filter: aktiv,
+	});
+
+	if (treffer.length === 0) {
+		return (
+			<ListeLeer>
+				Keine Preisempfehlungen für Suche oder Filter gefunden.
+			</ListeLeer>
+		);
+	}
 
 	return (
 		<div className="rounded-xl border">
@@ -46,7 +154,7 @@ export async function PreisempfehlungenList({
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{empfehlungen.map((empfehlung) => {
+					{treffer.map((empfehlung) => {
 						const produkt = produktById.get(empfehlung.produkt_id);
 
 						return (

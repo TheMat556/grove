@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import {
 	type ReactNode,
 	useCallback,
@@ -52,7 +53,7 @@ type ReservierungFormProps = {
 	staende: Array<{ id: string; bezeichnung: string }>;
 	kunden: Array<{ id: string; name: string }>;
 	/** Nur create: eigenständige Verkäufe (ohne Reservierung) zum Verknüpfen. */
-	verkaeufe?: Array<{ id: string; label: string }>;
+	verkaeufe?: Array<{ id: string; label: string; details?: string }>;
 	/** Nur create: Reservierung direkt mit diesem Verkauf verknüpfen. */
 	verkaufId?: string;
 	/** Fester Stand (z. B. aus dem Verkauf); blendet das Stand-Select aus. */
@@ -212,10 +213,18 @@ export function ReservierungForm({
 							>
 								<SelectValue placeholder="Ohne Verkauf" />
 							</SelectTrigger>
-							<SelectContent>
+							<SelectContent className="min-w-80 max-w-[calc(100vw-2rem)]">
 								{verkaeufe.map((verkauf) => (
 									<SelectItem key={verkauf.id} value={verkauf.id}>
-										{verkauf.label}
+										<div className="flex min-w-0 flex-col leading-tight">
+											<span className="truncate">{verkauf.label}</span>
+											{verkauf.details && (
+												<span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+													<ArrowRight aria-hidden className="size-3 shrink-0" />
+													{verkauf.details}
+												</span>
+											)}
+										</div>
 									</SelectItem>
 								))}
 							</SelectContent>

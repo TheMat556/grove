@@ -1,4 +1,6 @@
 import { Pencil } from "lucide-react";
+import { ListeLeer } from "@/components/liste-leer";
+import { ListenFilter } from "@/components/listen-filter";
 import { Button } from "@/components/ui/button";
 import {
 	Table,
@@ -9,13 +11,84 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { getKunden } from "@/lib/data/kunde";
+import {
+	type FilterEingabe,
+	filtereZeilen,
+	filterOptionen,
+	leseSuchZustand,
+	type SuchParams,
+} from "@/lib/filter";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
 import { deleteKundeAction } from "./actions";
 import { KundeDialog } from "./kunde-dialog";
 
+const KUNDEN_FILTER_KEYS = ["typ"] as const;
+
+const TYP_LABELS = { firma: "Firma", privat: "Privat" };
+
+type Kunde = Awaited<ReturnType<typeof getKunden>>[number];
+
+const kundeTyp = (kunde: Kunde) => (kunde.ist_firma ? "firma" : "privat");
+
+function filtereKunden(kunden: Kunde[], { q, filter }: FilterEingabe) {
+	return {
+		treffer: filtereZeilen(
+			kunden,
+			{ q, filter },
+			{
+				suche: (kunde) => [
+					kunde.name,
+					kunde.telefon,
+					kunde.plz,
+					kunde.adresse,
+					TYP_LABELS[kundeTyp(kunde)],
+				],
+				filter: { typ: kundeTyp },
+			},
+		),
+		optionen: filterOptionen(kunden, kundeTyp, TYP_LABELS),
+	};
+}
+
+async function ladeKunden(searchParams: Promise<SuchParams>) {
+	const [kunden, params] = await Promise.all([getKunden(), searchParams]);
+	return {
+		kunden,
+		...leseSuchZustand(params, KUNDEN_FILTER_KEYS),
+	};
+}
+
+/** Suchfeld und Filter für die Kopfzeile. */
+export async function KundenFilter({
+	searchParams,
+}: {
+	searchParams: Promise<SuchParams>;
+}) {
+	const { kunden, q, aktiv, weitere } = await ladeKunden(searchParams);
+	if (kunden.length === 0) return null;
+
+	const { treffer, optionen } = filtereKunden(kunden, { q, filter: aktiv });
+
+	return (
+		<ListenFilter
+			q={q}
+			platzhalter="Kunden durchsuchen…"
+			definitionen={[{ key: "typ", label: "Typ", optionen }]}
+			aktiv={aktiv}
+			treffer={treffer.length}
+			gesamt={kunden.length}
+			weitereParams={weitere}
+		/>
+	);
+}
+
 /** Kundenliste als Tabelle mit Bearbeiten-Dialog und Löschen je Zeile. */
-export async function KundenList() {
-	const kunden = await getKunden();
+export async function KundenList({
+	searchParams,
+}: {
+	searchParams: Promise<SuchParams>;
+}) {
+	const { kunden, q, aktiv } = await ladeKunden(searchParams);
 
 	if (kunden.length === 0) {
 		return (
@@ -23,6 +96,12 @@ export async function KundenList() {
 				Noch keine Kunden angelegt.
 			</p>
 		);
+	}
+
+	const { treffer } = filtereKunden(kunden, { q, filter: aktiv });
+
+	if (treffer.length === 0) {
+		return <ListeLeer>Keine Kunden für Suche oder Filter gefunden.</ListeLeer>;
 	}
 
 	return (
@@ -39,10 +118,10 @@ export async function KundenList() {
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{kunden.map((kunde) => (
+					{treffer.map((kunde) => (
 						<TableRow key={kunde.id}>
 							<TableCell className="font-medium">{kunde.name}</TableCell>
-							<TableCell>{kunde.ist_firma ? "Firma" : "Privat"}</TableCell>
+							<TableCell>{TYP_LABELS[kundeTyp(kunde)]}</TableCell>
 							<TableCell>{kunde.telefon}</TableCell>
 							<TableCell>{kunde.plz || "–"}</TableCell>
 							<TableCell>{kunde.adresse}</TableCell>

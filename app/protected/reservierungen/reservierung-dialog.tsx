@@ -11,7 +11,7 @@ type ReservierungDialogProps = {
 	staende: Array<{ id: string; bezeichnung: string }>;
 	kunden: Array<{ id: string; name: string }>;
 	/** Nur create: eigenständige Verkäufe (ohne Reservierung) zum Verknüpfen. */
-	verkaeufe?: Array<{ id: string; label: string }>;
+	verkaeufe?: Array<{ id: string; label: string; details?: string }>;
 	reservierung?: Tables<"tb_reservierung">;
 	trigger: ReactElement;
 };
@@ -28,6 +28,7 @@ export function ReservierungDialog({
 }: ReservierungDialogProps) {
 	return (
 		<CrudDialog
+			className="sm:max-w-2xl"
 			autoOpenNeu={mode === "create"}
 			trigger={trigger}
 			title={

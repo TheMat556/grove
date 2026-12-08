@@ -1,5 +1,7 @@
 import { ArrowRight, Eye, Pencil } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
+import { ListeLeer } from "@/components/liste-leer";
+import { ListenFilter } from "@/components/listen-filter";
 import { Button } from "@/components/ui/button";
 import {
 	Table,
@@ -13,6 +15,14 @@ import {
 	getVerkaeufeMitDetails,
 	type VerkaufMitDetails,
 } from "@/lib/data/verkauf";
+import {
+	type FilterDefinition,
+	type FilterEingabe,
+	filtereZeilen,
+	filterOptionen,
+	leseSuchZustand,
+	type SuchParams,
+} from "@/lib/filter";
 import { formatIsoDatum } from "@/lib/saison";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
 import { ReservierungStatusToggle } from "../reservierungen/status-toggle";
@@ -21,11 +31,14 @@ import {
 	datumFormat,
 	euroFormat,
 	offenerBetrag,
+	RESERVIERUNGS_STATUS_LABELS,
 	StatusBadge,
 	versandLabel,
 } from "./format";
 import { VerkaufDialog } from "./verkauf-dialog";
 import { VerkaufUebersichtDialog } from "./verkauf-uebersicht-dialog";
+
+const VERKAEUFE_FILTER_KEYS = ["stand", "reservierung"] as const;
 
 function artikelText(positionen: VerkaufMitDetails["positionen"]) {
 	return (
@@ -37,12 +50,107 @@ function artikelText(positionen: VerkaufMitDetails["positionen"]) {
 	);
 }
 
+const reservierungsStatus = (verkauf: VerkaufMitDetails) =>
+	verkauf.reservierung?.status ?? "ohne";
+
+function filtereVerkaeufe(
+	verkaeufe: VerkaufMitDetails[],
+	{ q, filter }: FilterEingabe,
+) {
+	return {
+		treffer: filtereZeilen(
+			verkaeufe,
+			{ q, filter },
+			{
+				suche: (verkauf) => [
+					artikelText(verkauf.positionen),
+					verkauf.stand?.bezeichnung,
+					verkauf.verkaeufer?.name,
+					verkauf.reservierung?.kunde?.name,
+					verkauf.anmerkung,
+					verkauf.aktion_bz,
+				],
+				filter: {
+					stand: (verkauf) => verkauf.stand?.bezeichnung,
+					reservierung: reservierungsStatus,
+				},
+			},
+		),
+		definitionen: [
+			{
+				key: "stand",
+				label: "Stand",
+				optionen: filterOptionen(
+					verkaeufe,
+					(verkauf) => verkauf.stand?.bezeichnung,
+				),
+			},
+			{
+				key: "reservierung",
+				label: "Reservierung",
+				optionen: filterOptionen(
+					verkaeufe,
+					reservierungsStatus,
+					RESERVIERUNGS_STATUS_LABELS,
+				),
+			},
+		] satisfies FilterDefinition[],
+	};
+}
+
+async function ladeVerkaeufe(
+	saisonId: string,
+	searchParams: Promise<SuchParams>,
+) {
+	const [verkaeufe, params] = await Promise.all([
+		getVerkaeufeMitDetails(saisonId),
+		searchParams,
+	]);
+	return {
+		verkaeufe,
+		...leseSuchZustand(params, VERKAEUFE_FILTER_KEYS),
+	};
+}
+
+/** Suchfeld und Filter für die Kopfzeile. */
+export async function VerkaeufeFilter({
+	saisonId,
+	searchParams,
+}: {
+	saisonId: string;
+	searchParams: Promise<SuchParams>;
+}) {
+	const { verkaeufe, q, aktiv, weitere } = await ladeVerkaeufe(
+		saisonId,
+		searchParams,
+	);
+	if (verkaeufe.length === 0) return null;
+
+	const { treffer, definitionen } = filtereVerkaeufe(verkaeufe, {
+		q,
+		filter: aktiv,
+	});
+
+	return (
+		<ListenFilter
+			q={q}
+			platzhalter="Verkäufe durchsuchen…"
+			definitionen={definitionen}
+			aktiv={aktiv}
+			treffer={treffer.length}
+			gesamt={verkaeufe.length}
+			weitereParams={weitere}
+		/>
+	);
+}
+
 type VerkaeufeListProps = {
 	saisonId: string;
 	staende: Array<{ id: string; bezeichnung: string }>;
 	produkte: Array<{ id: string; art: string; bezeichnung: string }>;
 	preise: Record<string, number>;
 	kunden: Array<{ id: string; name: string }>;
+	searchParams: Promise<SuchParams>;
 };
 
 /** Verkäufe der gewählten Saison als Tabelle. */
@@ -52,14 +160,23 @@ export async function VerkaeufeList({
 	produkte,
 	preise,
 	kunden,
+	searchParams,
 }: VerkaeufeListProps) {
-	const verkaeufe = await getVerkaeufeMitDetails(saisonId);
+	const { verkaeufe, q, aktiv } = await ladeVerkaeufe(saisonId, searchParams);
 
 	if (verkaeufe.length === 0) {
 		return (
 			<p className="text-sm text-muted-foreground">
 				Noch keine Verkäufe in dieser Saison.
 			</p>
+		);
+	}
+
+	const { treffer } = filtereVerkaeufe(verkaeufe, { q, filter: aktiv });
+
+	if (treffer.length === 0) {
+		return (
+			<ListeLeer>Keine Verkäufe für Suche oder Filter gefunden.</ListeLeer>
 		);
 	}
 
@@ -76,29 +193,25 @@ export async function VerkaeufeList({
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{verkaeufe.map((verkauf) => {
+					{treffer.map((verkauf) => {
 						const reservierung = verkauf.reservierung;
 						const teile: ReactNode[] = [];
 						if (reservierung) {
 							teile.push(
-								<span key="kunde">{reservierung.kunde?.name ?? "–"}</span>,
-								<span key="versand">
-									{versandLabel(reservierung.versandart)}
-								</span>,
-								<span key="datum">
-									{formatIsoDatum(reservierung.geplantes_datum)}
-								</span>,
-								<StatusBadge key="status" status={reservierung.status} />,
+								<span>{reservierung.kunde?.name ?? "–"}</span>,
+								<span>{versandLabel(reservierung.versandart)}</span>,
+								<span>{formatIsoDatum(reservierung.geplantes_datum)}</span>,
+								<StatusBadge status={reservierung.status} />,
 							);
 							if (reservierung.anzahlungsbetrag !== null) {
 								teile.push(
-									<span key="anzahlung">
+									<span>
 										Anzahlung {euroFormat.format(reservierung.anzahlungsbetrag)}
 									</span>,
 								);
 							}
 							teile.push(
-								<span key="offen" className="font-medium text-foreground">
+								<span className="font-medium text-foreground">
 									Offen{" "}
 									{euroFormat.format(
 										offenerBetrag(

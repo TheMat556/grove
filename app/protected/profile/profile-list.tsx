@@ -1,4 +1,6 @@
 import { Pencil } from "lucide-react";
+import { ListeLeer } from "@/components/liste-leer";
+import { ListenFilter } from "@/components/listen-filter";
 import { Button } from "@/components/ui/button";
 import {
 	Table,
@@ -9,11 +11,104 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { getProfile } from "@/lib/data/profil";
+import {
+	type FilterDefinition,
+	type FilterEingabe,
+	filtereZeilen,
+	filterOptionen,
+	leseSuchZustand,
+	type SuchParams,
+} from "@/lib/filter";
 import { ProfilDialog } from "./profil-dialog";
 
+const PROFILE_FILTER_KEYS = ["rolle", "status"] as const;
+
+const ROLLEN_LABELS: Record<string, string> = {
+	admin: "Admin",
+	mitarbeiter: "Mitarbeitend",
+};
+const STATUS_LABELS: Record<string, string> = {
+	aktiv: "Aktiv",
+	inaktiv: "Inaktiv",
+};
+
+type Profil = Awaited<ReturnType<typeof getProfile>>[number];
+
+const profilRolle = (profil: Profil) => profil.rolle;
+const profilStatus = (profil: Profil) => (profil.aktiv ? "aktiv" : "inaktiv");
+
+function filtereProfile(profile: Profil[], { q, filter }: FilterEingabe) {
+	return {
+		treffer: filtereZeilen(
+			profile,
+			{ q, filter },
+			{
+				suche: (profil) => [
+					profil.name,
+					profil.telefon,
+					ROLLEN_LABELS[profilRolle(profil)],
+					STATUS_LABELS[profilStatus(profil)],
+				],
+				filter: { rolle: profilRolle, status: profilStatus },
+			},
+		),
+		definitionen: [
+			{
+				key: "rolle",
+				label: "Rolle",
+				optionen: filterOptionen(profile, profilRolle, ROLLEN_LABELS),
+			},
+			{
+				key: "status",
+				label: "Status",
+				optionen: filterOptionen(profile, profilStatus, STATUS_LABELS),
+			},
+		] satisfies FilterDefinition[],
+	};
+}
+
+async function ladeProfile(searchParams: Promise<SuchParams>) {
+	const [profile, params] = await Promise.all([getProfile(), searchParams]);
+	return {
+		profile,
+		...leseSuchZustand(params, PROFILE_FILTER_KEYS),
+	};
+}
+
+/** Suchfeld und Filter für die Kopfzeile. */
+export async function ProfileFilter({
+	searchParams,
+}: {
+	searchParams: Promise<SuchParams>;
+}) {
+	const { profile, q, aktiv, weitere } = await ladeProfile(searchParams);
+	if (profile.length === 0) return null;
+
+	const { treffer, definitionen } = filtereProfile(profile, {
+		q,
+		filter: aktiv,
+	});
+
+	return (
+		<ListenFilter
+			q={q}
+			platzhalter="Profile durchsuchen…"
+			definitionen={definitionen}
+			aktiv={aktiv}
+			treffer={treffer.length}
+			gesamt={profile.length}
+			weitereParams={weitere}
+		/>
+	);
+}
+
 /** Profilliste als Tabelle mit Bearbeiten-Dialog je Zeile. */
-export async function ProfileList() {
-	const profile = await getProfile();
+export async function ProfileList({
+	searchParams,
+}: {
+	searchParams: Promise<SuchParams>;
+}) {
+	const { profile, q, aktiv } = await ladeProfile(searchParams);
 
 	if (profile.length === 0) {
 		return (
@@ -23,9 +118,15 @@ export async function ProfileList() {
 		);
 	}
 
+	const { treffer } = filtereProfile(profile, { q, filter: aktiv });
+
 	// Bewusst ohne Anlegen und Löschen: tb_profil.id == auth.users.id.
 	// Profile entstehen beim Sign-up (DB-Trigger), Löschen würde den Auth-User
 	// mitentfernen (FK ON DELETE CASCADE).
+	if (treffer.length === 0) {
+		return <ListeLeer>Keine Profile für Suche oder Filter gefunden.</ListeLeer>;
+	}
+
 	return (
 		<div className="rounded-xl border">
 			<Table>
@@ -39,14 +140,12 @@ export async function ProfileList() {
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{profile.map((profil) => (
+					{treffer.map((profil) => (
 						<TableRow key={profil.id}>
 							<TableCell className="font-medium">{profil.name}</TableCell>
-							<TableCell>
-								{profil.rolle === "admin" ? "Admin" : "Mitarbeitend"}
-							</TableCell>
+							<TableCell>{ROLLEN_LABELS[profilRolle(profil)]}</TableCell>
 							<TableCell>{profil.telefon ?? "–"}</TableCell>
-							<TableCell>{profil.aktiv ? "Aktiv" : "Inaktiv"}</TableCell>
+							<TableCell>{STATUS_LABELS[profilStatus(profil)]}</TableCell>
 							<TableCell>
 								<div className="flex justify-end gap-2">
 									<ProfilDialog

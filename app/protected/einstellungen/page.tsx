@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { LadeSpinner } from "@/components/lade-spinner";
 import { getEinstellungen } from "@/lib/data/einstellungen";
 import { EinstellungenForm } from "./einstellungen-form";
 
@@ -13,11 +14,7 @@ export default function EinstellungenPage() {
 				</p>
 			</div>
 
-			<Suspense
-				fallback={
-					<p className="text-sm text-muted-foreground">Lade Einstellungen…</p>
-				}
-			>
+			<Suspense fallback={<LadeSpinner />}>
 				<EinstellungenInhalt />
 			</Suspense>
 		</div>

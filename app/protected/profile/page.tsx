@@ -1,10 +1,17 @@
 import { Plus } from "lucide-react";
 import { Suspense } from "react";
+import { LadeSpinner } from "@/components/lade-spinner";
+import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
+import type { SuchParams } from "@/lib/filter";
 import { ProfilDialog } from "./profil-dialog";
-import { ProfileList } from "./profile-list";
+import { ProfileFilter, ProfileList } from "./profile-list";
 
-export default function ProfilePage() {
+export default function ProfilePage({
+	searchParams,
+}: {
+	searchParams: Promise<SuchParams>;
+}) {
 	return (
 		<div className="flex flex-1 w-full flex-col gap-6">
 			<div className="flex flex-wrap items-start justify-between gap-4">
@@ -15,23 +22,28 @@ export default function ProfilePage() {
 					</p>
 				</div>
 
-				<ProfilDialog
-					mode="create"
-					trigger={
-						<Button>
-							<Plus />
-							Profil anlegen
-						</Button>
-					}
-				/>
+				<div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto">
+					<Suspense fallback={<ListenFilterSkeleton />}>
+						<ProfileFilter searchParams={searchParams} />
+					</Suspense>
+					<ProfilDialog
+						mode="create"
+						trigger={
+							<Button
+								size="lg"
+								aria-label="Profil anlegen"
+								className="shrink-0"
+							>
+								<Plus />
+								<span className="hidden sm:inline">Profil anlegen</span>
+							</Button>
+						}
+					/>
+				</div>
 			</div>
 
-			<Suspense
-				fallback={
-					<p className="text-sm text-muted-foreground">Lade Profile…</p>
-				}
-			>
-				<ProfileList />
+			<Suspense fallback={<LadeSpinner />}>
+				<ProfileList searchParams={searchParams} />
 			</Suspense>
 		</div>
 	);

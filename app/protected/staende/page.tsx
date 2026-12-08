@@ -1,10 +1,17 @@
 import { Plus } from "lucide-react";
 import { Suspense } from "react";
+import { LadeSpinner } from "@/components/lade-spinner";
+import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
-import { StaendeList } from "./staende-list";
+import type { SuchParams } from "@/lib/filter";
+import { StaendeFilter, StaendeList } from "./staende-list";
 import { StandDialog } from "./stand-dialog";
 
-export default function StaendePage() {
+export default function StaendePage({
+	searchParams,
+}: {
+	searchParams: Promise<SuchParams>;
+}) {
 	return (
 		<div className="flex flex-1 w-full flex-col gap-6">
 			<div className="flex flex-wrap items-start justify-between gap-4">
@@ -15,21 +22,24 @@ export default function StaendePage() {
 					</p>
 				</div>
 
-				<StandDialog
-					mode="create"
-					trigger={
-						<Button>
-							<Plus />
-							Stand anlegen
-						</Button>
-					}
-				/>
+				<div className="flex w-full min-w-0 items-center justify-end gap-2 sm:w-auto">
+					<Suspense fallback={<ListenFilterSkeleton />}>
+						<StaendeFilter searchParams={searchParams} />
+					</Suspense>
+					<StandDialog
+						mode="create"
+						trigger={
+							<Button size="lg" aria-label="Stand anlegen" className="shrink-0">
+								<Plus />
+								<span className="hidden sm:inline">Stand anlegen</span>
+							</Button>
+						}
+					/>
+				</div>
 			</div>
 
-			<Suspense
-				fallback={<p className="text-sm text-muted-foreground">Lade Stände…</p>}
-			>
-				<StaendeList />
+			<Suspense fallback={<LadeSpinner />}>
+				<StaendeList searchParams={searchParams} />
 			</Suspense>
 		</div>
 	);

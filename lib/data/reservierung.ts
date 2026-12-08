@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createCrud } from "@/lib/data/crud";
 import { ladeAlleSeiten } from "@/lib/data/pagination";
 import { getCurrentProfilId } from "@/lib/data/session";
@@ -66,24 +67,24 @@ export type ReservierungMitDetails = Tables<"tb_reservierung"> & {
 };
 
 /** Reservierungen einer Saison inkl. Stand (mit Standort) und Kunde. */
-export async function getReservierungenMitDetails(
-	saisonId: string,
-): Promise<ReservierungMitDetails[]> {
-	const supabase = await createClient();
-	// `id` als zweites Sortierkriterium: nur so sind die Seiten über den
-	// 1000-Zeilen-Block hinaus stabil (gleiche geplantes_datum-Werte).
-	const zeilen = await ladeAlleSeiten(
-		(von, bis) =>
-			supabase
-				.from(TABLE)
-				.select(
-					"*, stand:tb_stand(*, standort:tb_standort(*)), kunde:tb_kunde(*)",
-				)
-				.eq("saison_id", saisonId)
-				.order("geplantes_datum")
-				.order("id")
-				.range(von, bis),
-		"Reservierungen konnten nicht geladen werden",
-	);
-	return zeilen as ReservierungMitDetails[];
-}
+export const getReservierungenMitDetails = cache(
+	async (saisonId: string): Promise<ReservierungMitDetails[]> => {
+		const supabase = await createClient();
+		// `id` als zweites Sortierkriterium: nur so sind die Seiten über den
+		// 1000-Zeilen-Block hinaus stabil (gleiche geplantes_datum-Werte).
+		const zeilen = await ladeAlleSeiten(
+			(von, bis) =>
+				supabase
+					.from(TABLE)
+					.select(
+						"*, stand:tb_stand(*, standort:tb_standort(*)), kunde:tb_kunde(*)",
+					)
+					.eq("saison_id", saisonId)
+					.order("geplantes_datum")
+					.order("id")
+					.range(von, bis),
+			"Reservierungen konnten nicht geladen werden",
+		);
+		return zeilen as ReservierungMitDetails[];
+	},
+);

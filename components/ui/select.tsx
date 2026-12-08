@@ -62,7 +62,9 @@ function SelectContent({
 	sideOffset = 4,
 	align = "center",
 	alignOffset = 0,
-	alignItemWithTrigger = true,
+	// Lokale Abweichung vom Upstream-Default `true`: ohne sie staucht der
+	// Popup auf die Trigger-Breite – zu schmal für das Verkauf-Select.
+	alignItemWithTrigger = false,
 	...props
 }: SelectPrimitive.Popup.Props &
 	Pick<
@@ -124,7 +126,9 @@ function SelectItem({
 			)}
 			{...props}
 		>
-			<SelectPrimitive.ItemText className="flex flex-1 shrink-0 gap-2 whitespace-nowrap">
+			{/* Lokale Abweichung zum Upstream (`shrink-0`): `min-w-0` erlaubt
+			    truncate bei langen Einträgen, z. B. Verkauf-Select mit Detailzeile. */}
+			<SelectPrimitive.ItemText className="flex min-w-0 flex-1 gap-2 whitespace-nowrap">
 				{children}
 			</SelectPrimitive.ItemText>
 			<SelectPrimitive.ItemIndicator
