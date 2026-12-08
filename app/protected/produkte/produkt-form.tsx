@@ -5,7 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NumberField } from "@/components/ui/number-field";
-import { selectClasses } from "../_crud/select-classes";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
+import { PRODUKT_ARTEN } from "@/lib/schemas/produkt";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createProduktAction,
@@ -14,6 +21,8 @@ import {
 } from "./actions";
 
 const initialState: ProduktFormState = {};
+
+const ART_OPTIONEN = PRODUKT_ARTEN.map((art) => ({ value: art, label: art }));
 
 export type ProduktFormValues = {
 	id: string;
@@ -45,19 +54,27 @@ export function ProduktForm({ mode, produkt, onSuccess }: ProduktFormProps) {
 
 			<Field data-invalid={!!state.errors?.art}>
 				<FieldLabel htmlFor={`${mode}-art`}>Art</FieldLabel>
-				<select
-					id={`${mode}-art`}
+				<Select
 					name="art"
-					className={selectClasses}
-					defaultValue={produkt?.art ?? ""}
-					aria-invalid={!!state.errors?.art}
+					items={ART_OPTIONEN}
+					defaultValue={produkt?.art}
+					required
 				>
-					<option value="" disabled>
-						Bitte wählen…
-					</option>
-					<option value="Baum">Baum</option>
-					<option value="Kreuz">Kreuz</option>
-				</select>
+					<SelectTrigger
+						id={`${mode}-art`}
+						className="w-full"
+						aria-invalid={!!state.errors?.art}
+					>
+						<SelectValue placeholder="Bitte wählen…" />
+					</SelectTrigger>
+					<SelectContent>
+						{ART_OPTIONEN.map((option) => (
+							<SelectItem key={option.value} value={option.value}>
+								{option.label}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
 				<FieldError>{state.errors?.art?.[0]}</FieldError>
 			</Field>
 
