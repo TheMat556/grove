@@ -10,6 +10,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { darfBearbeiten } from "@/lib/data/session";
 import { getStaendeMitStandort, type StandMitStandort } from "@/lib/data/stand";
 import {
 	type FilterEingabe,
@@ -99,6 +100,7 @@ export async function StaendeList({
 
 	const { treffer } = filtereStaende(staende, { q, filter: aktiv });
 
+	const kannBearbeiten = await darfBearbeiten();
 	if (treffer.length === 0) {
 		return <ListeLeer>Keine Stände für Suche oder Filter gefunden.</ListeLeer>;
 	}
@@ -112,7 +114,9 @@ export async function StaendeList({
 						<TableHead>PLZ</TableHead>
 						<TableHead>Ort</TableHead>
 						<TableHead>Adresse</TableHead>
-						<TableHead className="text-right">Aktion</TableHead>
+						{kannBearbeiten && (
+							<TableHead className="text-right">Aktion</TableHead>
+						)}
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -122,28 +126,30 @@ export async function StaendeList({
 							<TableCell>{stand.standort?.plz ?? "–"}</TableCell>
 							<TableCell>{stand.standort?.ort ?? "–"}</TableCell>
 							<TableCell>{stand.standort?.adresse ?? "–"}</TableCell>
-							<TableCell>
-								<div className="flex justify-end gap-2">
-									<StandDialog
-										mode="edit"
-										stand={stand}
-										trigger={
-											<Button
-												variant="ghost"
-												size="icon-sm"
-												aria-label="Stand bearbeiten"
-											>
-												<Pencil />
-											</Button>
-										}
-									/>
-									<ConfirmDeleteForm
-										action={deleteStandAction}
-										id={stand.id}
-										entity="Stand"
-									/>
-								</div>
-							</TableCell>
+							{kannBearbeiten && (
+								<TableCell>
+									<div className="flex justify-end gap-2">
+										<StandDialog
+											mode="edit"
+											stand={stand}
+											trigger={
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													aria-label="Stand bearbeiten"
+												>
+													<Pencil />
+												</Button>
+											}
+										/>
+										<ConfirmDeleteForm
+											action={deleteStandAction}
+											id={stand.id}
+											entity="Stand"
+										/>
+									</div>
+								</TableCell>
+							)}
 						</TableRow>
 					))}
 				</TableBody>

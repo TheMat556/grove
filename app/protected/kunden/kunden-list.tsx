@@ -11,6 +11,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { getKunden } from "@/lib/data/kunde";
+import { darfBearbeiten } from "@/lib/data/session";
 import {
 	type FilterEingabe,
 	filtereZeilen,
@@ -100,6 +101,7 @@ export async function KundenList({
 
 	const { treffer } = filtereKunden(kunden, { q, filter: aktiv });
 
+	const kannBearbeiten = await darfBearbeiten();
 	if (treffer.length === 0) {
 		return <ListeLeer>Keine Kunden für Suche oder Filter gefunden.</ListeLeer>;
 	}
@@ -114,7 +116,9 @@ export async function KundenList({
 						<TableHead>Telefon</TableHead>
 						<TableHead>PLZ</TableHead>
 						<TableHead>Adresse</TableHead>
-						<TableHead className="text-right">Aktion</TableHead>
+						{kannBearbeiten && (
+							<TableHead className="text-right">Aktion</TableHead>
+						)}
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -125,28 +129,30 @@ export async function KundenList({
 							<TableCell>{kunde.telefon}</TableCell>
 							<TableCell>{kunde.plz || "–"}</TableCell>
 							<TableCell>{kunde.adresse}</TableCell>
-							<TableCell>
-								<div className="flex justify-end gap-2">
-									<KundeDialog
-										mode="edit"
-										kunde={kunde}
-										trigger={
-											<Button
-												variant="ghost"
-												size="icon-sm"
-												aria-label="Kunde bearbeiten"
-											>
-												<Pencil />
-											</Button>
-										}
-									/>
-									<ConfirmDeleteForm
-										action={deleteKundeAction}
-										id={kunde.id}
-										entity="Kunde"
-									/>
-								</div>
-							</TableCell>
+							{kannBearbeiten && (
+								<TableCell>
+									<div className="flex justify-end gap-2">
+										<KundeDialog
+											mode="edit"
+											kunde={kunde}
+											trigger={
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													aria-label="Kunde bearbeiten"
+												>
+													<Pencil />
+												</Button>
+											}
+										/>
+										<ConfirmDeleteForm
+											action={deleteKundeAction}
+											id={kunde.id}
+											entity="Kunde"
+										/>
+									</div>
+								</TableCell>
+							)}
 						</TableRow>
 					))}
 				</TableBody>

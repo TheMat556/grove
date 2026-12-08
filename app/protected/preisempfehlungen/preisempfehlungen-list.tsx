@@ -11,6 +11,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { getPreisempfehlungenBySaisonId } from "@/lib/data/preisempfehlung";
+import { darfBearbeiten } from "@/lib/data/session";
 import {
 	type FilterEingabe,
 	filtereZeilen,
@@ -134,6 +135,7 @@ export async function PreisempfehlungenList({
 		filter: aktiv,
 	});
 
+	const kannBearbeiten = await darfBearbeiten();
 	if (treffer.length === 0) {
 		return (
 			<ListeLeer>
@@ -150,7 +152,9 @@ export async function PreisempfehlungenList({
 						<TableHead>Produkt</TableHead>
 						<TableHead>Art</TableHead>
 						<TableHead className="text-right">Preis</TableHead>
-						<TableHead className="text-right">Aktion</TableHead>
+						{kannBearbeiten && (
+							<TableHead className="text-right">Aktion</TableHead>
+						)}
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -166,30 +170,32 @@ export async function PreisempfehlungenList({
 								<TableCell className="text-right whitespace-nowrap">
 									{euroFormat.format(empfehlung.preis)}
 								</TableCell>
-								<TableCell>
-									<div className="flex justify-end gap-2">
-										<PreisempfehlungDialog
-											mode="edit"
-											saisonId={saisonId}
-											produkte={produkte}
-											empfehlung={empfehlung}
-											trigger={
-												<Button
-													variant="ghost"
-													size="icon-sm"
-													aria-label="Preisempfehlung bearbeiten"
-												>
-													<Pencil />
-												</Button>
-											}
-										/>
-										<ConfirmDeleteForm
-											action={deletePreisempfehlungAction}
-											id={empfehlung.id}
-											entity="Preisempfehlung"
-										/>
-									</div>
-								</TableCell>
+								{kannBearbeiten && (
+									<TableCell>
+										<div className="flex justify-end gap-2">
+											<PreisempfehlungDialog
+												mode="edit"
+												saisonId={saisonId}
+												produkte={produkte}
+												empfehlung={empfehlung}
+												trigger={
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														aria-label="Preisempfehlung bearbeiten"
+													>
+														<Pencil />
+													</Button>
+												}
+											/>
+											<ConfirmDeleteForm
+												action={deletePreisempfehlungAction}
+												id={empfehlung.id}
+												entity="Preisempfehlung"
+											/>
+										</div>
+									</TableCell>
+								)}
 							</TableRow>
 						);
 					})}

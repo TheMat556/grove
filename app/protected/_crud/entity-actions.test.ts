@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { revalidatePath, redirect, getCurrentProfilId } = vi.hoisted(() => ({
+const { revalidatePath, redirect, assertDarfAendern } = vi.hoisted(() => ({
 	revalidatePath: vi.fn(),
 	redirect: vi.fn(),
-	getCurrentProfilId: vi.fn(async () => "profil-1"),
+	assertDarfAendern: vi.fn(async () => undefined),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect }));
-vi.mock("@/lib/data/session", () => ({ getCurrentProfilId }));
+vi.mock("@/lib/data/session", () => ({ assertDarfAendern }));
 
 import { createEntityActions } from "./entity-actions";
 
@@ -78,7 +78,7 @@ describe("createEntityActions", () => {
 		});
 
 		it("refuses to write without a login", async () => {
-			getCurrentProfilId.mockRejectedValueOnce(new Error("Nicht angemeldet."));
+			assertDarfAendern.mockRejectedValueOnce(new Error("Nicht angemeldet."));
 			const { actions, config } = makeConfig();
 			const state = await actions.createAction({}, formDataOf());
 			expect(state).toEqual({ message: "Nicht angemeldet." });
@@ -115,7 +115,7 @@ describe("createEntityActions", () => {
 		});
 
 		it("refuses to update without a login", async () => {
-			getCurrentProfilId.mockRejectedValueOnce(new Error("Nicht angemeldet."));
+			assertDarfAendern.mockRejectedValueOnce(new Error("Nicht angemeldet."));
 			const { actions, config } = makeConfig();
 			const state = await actions.updateAction({}, formDataOf({ id: "abc" }));
 			expect(state).toEqual({ message: "Nicht angemeldet." });
@@ -142,7 +142,7 @@ describe("createEntityActions", () => {
 		});
 
 		it("refuses to delete without a login", async () => {
-			getCurrentProfilId.mockRejectedValueOnce(new Error("Nicht angemeldet."));
+			assertDarfAendern.mockRejectedValueOnce(new Error("Nicht angemeldet."));
 			const { actions, config } = makeConfig();
 			await expect(
 				actions.deleteAction(formDataOf({ id: "abc" })),

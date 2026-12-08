@@ -8,7 +8,6 @@ import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
-	DropdownMenuLabel,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -77,21 +76,19 @@ export function NavUser({ user }: NavUserProps) {
 						align="end"
 						sideOffset={4}
 					>
-						<DropdownMenuLabel className="p-0 font-normal">
-							<div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-								<UserIdentity user={user} />
-							</div>
-						</DropdownMenuLabel>
-						<DropdownMenuItem
-							render={<Link href={`/protected/profile/${user.id}`} />}
-						>
+						{/* Bewusst kein DropdownMenuLabel: das ist Base UIs
+						    GroupLabel und wirft ohne umgebende DropdownMenuGroup. */}
+						<div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+							<UserIdentity user={user} />
+						</div>
+						<DropdownMenuItem render={<Link href="/protected/profile" />}>
 							<UserRound />
 							Mein Profil
 						</DropdownMenuItem>
 						<DropdownMenuSeparator />
-						<DropdownMenuItem
-							render={<button type="button" onClick={signOut} />}
-						>
+						{/* Kein render={<button>}: Menu.Item ist selbst der
+						    klickbare Menüpunkt (Base UI warnt sonst nativeButton). */}
+						<DropdownMenuItem onClick={signOut}>
 							<LogOut />
 							Abmelden
 						</DropdownMenuItem>

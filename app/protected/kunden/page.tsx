@@ -4,6 +4,7 @@ import { LadeSpinner } from "@/components/lade-spinner";
 import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
 import type { SuchParams } from "@/lib/filter";
+import { NurBearbeiter } from "../_crud/nur-bearbeiter";
 import { KundeDialog } from "./kunde-dialog";
 import { KundenFilter, KundenList } from "./kunden-list";
 
@@ -27,15 +28,23 @@ export default function KundenPage({
 					<Suspense fallback={<ListenFilterSkeleton />}>
 						<KundenFilter searchParams={searchParams} />
 					</Suspense>
-					<KundeDialog
-						mode="create"
-						trigger={
-							<Button size="lg" aria-label="Kunde anlegen" className="shrink-0">
-								<Plus />
-								<span className="hidden sm:inline">Kunde anlegen</span>
-							</Button>
-						}
-					/>
+					<Suspense fallback={null}>
+						<NurBearbeiter>
+							<KundeDialog
+								mode="create"
+								trigger={
+									<Button
+										size="lg"
+										aria-label="Kunde anlegen"
+										className="shrink-0"
+									>
+										<Plus />
+										<span className="hidden sm:inline">Kunde anlegen</span>
+									</Button>
+								}
+							/>
+						</NurBearbeiter>
+					</Suspense>
 				</div>
 			</div>
 

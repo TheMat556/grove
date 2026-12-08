@@ -9,3 +9,14 @@ CREATE TABLE TB_VERKAUF (
 	anmerkung			TEXT,
     verkauft_am			TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Gäste lesen, nur Admins und Mitarbeitende schreiben (fn_darf_aendern()).
+ALTER TABLE TB_VERKAUF ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Verkäufe lesen für Angemeldete" ON TB_VERKAUF
+	FOR SELECT USING (auth.role() = 'authenticated');
+CREATE POLICY "Verkäufe anlegen für Mitarbeitende und Admins" ON TB_VERKAUF
+	FOR INSERT WITH CHECK (fn_darf_aendern());
+CREATE POLICY "Verkäufe ändern für Mitarbeitende und Admins" ON TB_VERKAUF
+	FOR UPDATE USING (fn_darf_aendern()) WITH CHECK (fn_darf_aendern());
+CREATE POLICY "Verkäufe löschen für Mitarbeitende und Admins" ON TB_VERKAUF
+	FOR DELETE USING (fn_darf_aendern());

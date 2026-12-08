@@ -14,6 +14,7 @@ import {
 	getReservierungenMitDetails,
 	type ReservierungMitDetails,
 } from "@/lib/data/reservierung";
+import { darfBearbeiten } from "@/lib/data/session";
 import {
 	type FilterDefinition,
 	type FilterEingabe,
@@ -159,6 +160,7 @@ export async function ReservierungenList({
 		filter: aktiv,
 	});
 
+	const kannBearbeiten = await darfBearbeiten();
 	if (treffer.length === 0) {
 		return (
 			<ListeLeer>
@@ -206,10 +208,12 @@ export async function ReservierungenList({
 							</TableCell>
 							<TableCell>
 								<div className="flex justify-end gap-2">
-									<ReservierungStatusToggle
-										id={reservierung.id}
-										status={reservierung.status}
-									/>
+									{kannBearbeiten && (
+										<ReservierungStatusToggle
+											id={reservierung.id}
+											status={reservierung.status}
+										/>
+									)}
 									<ReservierungUebersichtDialog
 										reservierung={reservierung}
 										trigger={
@@ -222,27 +226,31 @@ export async function ReservierungenList({
 											</Button>
 										}
 									/>
-									<ReservierungDialog
-										mode="edit"
-										saisonId={saisonId}
-										staende={staende}
-										kunden={kunden}
-										reservierung={reservierung}
-										trigger={
-											<Button
-												variant="ghost"
-												size="icon-sm"
-												aria-label="Reservierung bearbeiten"
-											>
-												<Pencil />
-											</Button>
-										}
-									/>
-									<ConfirmDeleteForm
-										action={deleteReservierungAction}
-										id={reservierung.id}
-										entity="Reservierung"
-									/>
+									{kannBearbeiten && (
+										<>
+											<ReservierungDialog
+												mode="edit"
+												saisonId={saisonId}
+												staende={staende}
+												kunden={kunden}
+												reservierung={reservierung}
+												trigger={
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														aria-label="Reservierung bearbeiten"
+													>
+														<Pencil />
+													</Button>
+												}
+											/>
+											<ConfirmDeleteForm
+												action={deleteReservierungAction}
+												id={reservierung.id}
+												entity="Reservierung"
+											/>
+										</>
+									)}
 								</div>
 							</TableCell>
 						</TableRow>

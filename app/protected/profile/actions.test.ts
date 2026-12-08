@@ -9,18 +9,18 @@ const {
 	updateProfil,
 	createProfilMitAuth,
 	getCurrentProfil,
-	getCurrentProfilId,
+	assertDarfAendern,
 } = vi.hoisted(() => ({
 	updateProfil: vi.fn(async () => ({})),
 	createProfilMitAuth: vi.fn(async () => ({})),
 	getCurrentProfil: vi.fn(),
-	getCurrentProfilId: vi.fn(async () => "profil-1"),
+	assertDarfAendern: vi.fn(async () => undefined),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/lib/data/profil", () => ({ updateProfil, createProfilMitAuth }));
-vi.mock("@/lib/data/session", () => ({ getCurrentProfil, getCurrentProfilId }));
+vi.mock("@/lib/data/session", () => ({ getCurrentProfil, assertDarfAendern }));
 
 import { createProfilAction, updateProfilAction } from "./actions";
 
@@ -111,5 +111,48 @@ describe("createProfilAction – Anlegen nur für Admins", () => {
 			telefon: "+43 664 111",
 			aktiv: true,
 		});
+	});
+});
+
+describe("updateProfilAction – Rollen-Änderung", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("Admins dürfen die Rolle ändern (z. B. Gast befördern)", async () => {
+		getCurrentProfil.mockResolvedValue({ id: "profil-1", rolle: "admin" });
+		await updateProfilAction(
+			{},
+			formDataOf({
+				id: "profil-2",
+				name: "Neuer Name",
+				telefon: "+43 664 000",
+				rolle: "mitarbeiter",
+			}),
+		);
+		expect(updateProfil).toHaveBeenCalledWith(
+			"profil-2",
+			expect.objectContaining({ rolle: "mitarbeiter" }),
+		);
+	});
+
+	it("Mitarbeitende können die eigene Rolle nicht ändern", async () => {
+		getCurrentProfil.mockResolvedValue({
+			id: "profil-2",
+			rolle: "mitarbeiter",
+		});
+		await updateProfilAction(
+			{},
+			formDataOf({
+				id: "profil-2",
+				name: "Neuer Name",
+				telefon: "+43 664 000",
+				rolle: "admin",
+			}),
+		);
+		expect(updateProfil).toHaveBeenCalledWith(
+			"profil-2",
+			expect.objectContaining({ rolle: undefined }),
+		);
 	});
 });

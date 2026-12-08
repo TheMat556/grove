@@ -6,18 +6,13 @@ CREATE TABLE TB_SAISON (
 	active			BOOLEAN NOT NULL DEFAULT FALSE
 );
 
-/*
-ALTER TABLE tb_saison ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Saison lesen für alle" ON tb_saison
-    FOR SELECT USING (true)
-
-CREATE POLICY "Saisons schreiben für Authentifizierte" ON tb_saison
-    FOR INSERT WITH CHECK (auth.role() = 'authenticated')
-
-CREATE POLICY "Saisons aktualisieren für Authentifizierte" ON tb_saison
-    FOR UPDATE USING (auth.role() = 'authenticated')
-
-CREATE POLICY "Saisons löschen für Authentifizierte" ON tb_saison
-    FOR DELETE USING (auth.role() = 'authenticated')
-*/
+-- Gäste lesen, nur Admins und Mitarbeitende schreiben (fn_darf_aendern()).
+ALTER TABLE TB_SAISON ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Saisons lesen für Angemeldete" ON TB_SAISON
+	FOR SELECT USING (auth.role() = 'authenticated');
+CREATE POLICY "Saisons anlegen für Mitarbeitende und Admins" ON TB_SAISON
+	FOR INSERT WITH CHECK (fn_darf_aendern());
+CREATE POLICY "Saisons ändern für Mitarbeitende und Admins" ON TB_SAISON
+	FOR UPDATE USING (fn_darf_aendern()) WITH CHECK (fn_darf_aendern());
+CREATE POLICY "Saisons löschen für Mitarbeitende und Admins" ON TB_SAISON
+	FOR DELETE USING (fn_darf_aendern());

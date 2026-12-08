@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { revalidatePath, updateEinstellungen, getCurrentProfilId } = vi.hoisted(
+const { revalidatePath, updateEinstellungen, assertDarfAendern } = vi.hoisted(
 	() => ({
 		revalidatePath: vi.fn(),
 		updateEinstellungen: vi.fn(async () => ({})),
-		getCurrentProfilId: vi.fn(async () => "profil-1"),
+		assertDarfAendern: vi.fn(async () => undefined),
 	}),
 );
 
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@/lib/data/einstellungen", () => ({ updateEinstellungen }));
-vi.mock("@/lib/data/session", () => ({ getCurrentProfilId }));
+vi.mock("@/lib/data/session", () => ({ assertDarfAendern }));
 
 import { formMitWerten } from "../__tests__/test-utils";
 import { updateEinstellungenAction } from "./actions";
@@ -51,7 +51,7 @@ describe("updateEinstellungenAction", () => {
 	});
 
 	it("meldet eine fehlende Anmeldung als Fehlerzustand", async () => {
-		getCurrentProfilId.mockRejectedValueOnce(new Error("Nicht angemeldet."));
+		assertDarfAendern.mockRejectedValueOnce(new Error("Nicht angemeldet."));
 
 		const state = await updateEinstellungenAction(
 			{},
@@ -63,6 +63,24 @@ describe("updateEinstellungenAction", () => {
 		);
 
 		expect(state.message).toBe("Nicht angemeldet.");
+		expect(updateEinstellungen).not.toHaveBeenCalled();
+	});
+
+	it("lehnt Gäste ab, ohne zu speichern", async () => {
+		assertDarfAendern.mockRejectedValueOnce(
+			new Error("Keine Berechtigung – dein Konto hat nur Leserechte."),
+		);
+
+		const state = await updateEinstellungenAction(
+			{},
+			formMitWerten({
+				sms_aktiv: "on",
+				sms_vorlauf_tage: "1",
+				sms_uhrzeit: "08:00",
+			}),
+		);
+
+		expect(state.message).toContain("Leserechte");
 		expect(updateEinstellungen).not.toHaveBeenCalled();
 	});
 });

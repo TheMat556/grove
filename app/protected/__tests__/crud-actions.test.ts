@@ -25,7 +25,7 @@ vi.mock("@/lib/data/produkt", () => ({
 	deleteProdukt: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/data/session", () => ({
-	getCurrentProfilId: vi.fn().mockResolvedValue("profil-1"),
+	assertDarfAendern: vi.fn().mockResolvedValue(undefined),
 }));
 
 import {
@@ -247,5 +247,60 @@ describe("produkte actions", () => {
 		expect(redirect).toHaveBeenCalledWith(
 			"/protected/produkte?error=FK-Versto%C3%9F",
 		);
+	});
+});
+
+describe("Gast-Guard im gemeinsamen Factory-Pfad", () => {
+	const basis = {
+		name: "Maria Huber",
+		telefon: "+43 664 1234567",
+		plz: "3100",
+		adresse: "Bahnhofstraße 5",
+	};
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("create: Gast erhält Meldung, kein DB-Aufruf", async () => {
+		const { assertDarfAendern } = await import("@/lib/data/session");
+		vi.mocked(assertDarfAendern).mockRejectedValueOnce(
+			new Error("Keine Berechtigung – dein Konto hat nur Leserechte."),
+		);
+
+		const state: KundeFormState = await createKundeAction(
+			{},
+			formMitWerten(basis),
+		);
+
+		expect(state.message).toContain("Leserechte");
+		expect(createKunde).not.toHaveBeenCalled();
+	});
+
+	it("update: Gast erhält Meldung, kein DB-Aufruf", async () => {
+		const { assertDarfAendern } = await import("@/lib/data/session");
+		vi.mocked(assertDarfAendern).mockRejectedValueOnce(
+			new Error("Keine Berechtigung – dein Konto hat nur Leserechte."),
+		);
+
+		const state: KundeFormState = await updateKundeAction(
+			{},
+			formMitWerten({ id: "kunde-1", ...basis }),
+		);
+
+		expect(state.message).toContain("Leserechte");
+		expect(updateKunde).not.toHaveBeenCalled();
+	});
+
+	it("delete: Gast wirft (Error-Boundary), kein DB-Aufruf", async () => {
+		const { assertDarfAendern } = await import("@/lib/data/session");
+		vi.mocked(assertDarfAendern).mockRejectedValueOnce(
+			new Error("Keine Berechtigung – dein Konto hat nur Leserechte."),
+		);
+
+		await expect(
+			deleteKundeAction(formMitWerten({ id: "kunde-1" })),
+		).rejects.toThrow("Leserechte");
+		expect(deleteKunde).not.toHaveBeenCalled();
 	});
 });

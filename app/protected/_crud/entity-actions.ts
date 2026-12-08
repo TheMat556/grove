@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ZodError, ZodType } from "zod";
-import { getCurrentProfilId } from "@/lib/data/session";
+import { assertDarfAendern } from "@/lib/data/session";
 
 /**
  * Gemeinsamer Zustandstyp aller CRUD-Formulare. Die Entity-actions.ts-Dateien
@@ -78,7 +78,8 @@ function toFieldErrors(error: ZodError): Record<string, string[]> {
  * mit einer Meldung ab. Die Logik ist identisch mit der bisherigen
  * pro-Entity-Duplikation – nur der Unterschied (Schema(s), Daten-Funktionen,
  * FormData-Mapping, Labels, Pfad) kommt aus der Config. Jede Action prüft die
- * Anmeldung selbst, zusätzlich zum Proxy.
+ * Anmeldung und Schreibrechte (Gäste sind read-only) selbst, zusätzlich zum
+ * Proxy und zu RLS.
  */
 export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 	const {
@@ -115,7 +116,7 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 
 			let row: unknown;
 			try {
-				await getCurrentProfilId();
+				await assertDarfAendern();
 				row = await create(parsed.data as T);
 			} catch (e) {
 				return {
@@ -150,7 +151,7 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 			}
 
 			try {
-				await getCurrentProfilId();
+				await assertDarfAendern();
 				await update(id, parsed.data as T);
 			} catch (e) {
 				return {
@@ -177,7 +178,7 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 
 			// ponytail: ohne removeErrorPath landen FK-Fehler in der Error-Boundary; Inline-Feedback erst bei echtem Nutzerbedarf
 			try {
-				await getCurrentProfilId();
+				await assertDarfAendern();
 				await remove(id);
 			} catch (e) {
 				if (!removeErrorPath) throw e;

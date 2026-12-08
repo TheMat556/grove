@@ -12,6 +12,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { getSaisons } from "@/lib/data/saison";
+import { darfBearbeiten } from "@/lib/data/session";
 import {
 	type FilterEingabe,
 	filtereZeilen,
@@ -95,6 +96,7 @@ export async function SaisonsList({
 
 	const { treffer } = filtereSaisons(saisons, { q, filter: aktiv });
 
+	const kannBearbeiten = await darfBearbeiten();
 	if (treffer.length === 0) {
 		return <ListeLeer>Keine Saisons für Suche oder Filter gefunden.</ListeLeer>;
 	}
@@ -108,7 +110,9 @@ export async function SaisonsList({
 						<TableHead>Start</TableHead>
 						<TableHead>Ende</TableHead>
 						<TableHead>Aktiv</TableHead>
-						<TableHead className="text-right">Aktion</TableHead>
+						{kannBearbeiten && (
+							<TableHead className="text-right">Aktion</TableHead>
+						)}
 					</TableRow>
 				</TableHeader>
 				<TableBody>
@@ -124,21 +128,23 @@ export async function SaisonsList({
 									<span className="text-muted-foreground">–</span>
 								)}
 							</TableCell>
-							<TableCell className="text-right">
-								<SaisonDialog
-									mode="edit"
-									saison={saison}
-									trigger={
-										<Button
-											variant="ghost"
-											size="icon-sm"
-											aria-label="Saison bearbeiten"
-										>
-											<Pencil />
-										</Button>
-									}
-								/>
-							</TableCell>
+							{kannBearbeiten && (
+								<TableCell className="text-right">
+									<SaisonDialog
+										mode="edit"
+										saison={saison}
+										trigger={
+											<Button
+												variant="ghost"
+												size="icon-sm"
+												aria-label="Saison bearbeiten"
+											>
+												<Pencil />
+											</Button>
+										}
+									/>
+								</TableCell>
+							)}
 						</TableRow>
 					))}
 				</TableBody>

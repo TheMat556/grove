@@ -4,7 +4,8 @@ import { uuidSchema } from "@/lib/schemas/common";
 export const profilSchema = z.object({
 	id: uuidSchema,
 	name: z.string().min(1, "Name ist erforderlich."),
-	rolle: z.enum(["admin", "mitarbeiter"]),
+	// 'gast': Selbst-Registrierte bis zur Beförderung durch einen Admin (nur lesend).
+	rolle: z.enum(["admin", "mitarbeiter", "gast"]),
 	telefon: z.string().nullable(),
 	aktiv: z.boolean(),
 	erstellt_am: z.string().datetime(),

@@ -19,6 +19,16 @@ import {
 
 const initialState: ProfilFormState = {};
 
+const ROLLE_OPTIONS = [
+	{ value: "gast", label: "Gast (nur lesend)" },
+	{ value: "mitarbeiter", label: "Mitarbeitend" },
+	{ value: "admin", label: "Admin" },
+] as const;
+
+const ROLLE_LABELS = Object.fromEntries(
+	ROLLE_OPTIONS.map(({ value, label }) => [value, label]),
+);
+
 type ProfilFormValues = {
 	id: string;
 	name: string;
@@ -30,11 +40,18 @@ type ProfilFormValues = {
 type ProfilFormProps = {
 	mode: "create" | "edit";
 	profil?: ProfilFormValues;
+	/** Edit: Nur Admins sehen die Rolle als Auswahl statt read-only. */
+	rolleAenderbar?: boolean;
 	onSuccess?: () => void;
 };
 
 /** Formular für ein Profil; meldet Erfolg an den umgebenden Dialog. */
-export function ProfilForm({ mode, profil, onSuccess }: ProfilFormProps) {
+export function ProfilForm({
+	mode,
+	profil,
+	rolleAenderbar,
+	onSuccess,
+}: ProfilFormProps) {
 	const { state, isPending, formProps } = useServerForm(
 		mode === "create" ? createProfilAction : updateProfilAction,
 		initialState,
@@ -128,7 +145,7 @@ export function ProfilForm({ mode, profil, onSuccess }: ProfilFormProps) {
 				<FieldError>{state.errors?.name?.[0]}</FieldError>
 			</Field>
 
-			{mode === "create" ? (
+			{mode === "create" || rolleAenderbar ? (
 				<Field data-invalid={!!state.errors?.rolle}>
 					<FieldLabel htmlFor="rolle">Rolle</FieldLabel>
 					<select
@@ -138,14 +155,19 @@ export function ProfilForm({ mode, profil, onSuccess }: ProfilFormProps) {
 						defaultValue={profil?.rolle ?? "mitarbeiter"}
 						aria-invalid={!!state.errors?.rolle}
 					>
-						<option value="mitarbeiter">Mitarbeitend</option>
-						<option value="admin">Admin</option>
+						{ROLLE_OPTIONS.map(({ value, label }) => (
+							<option key={value} value={value}>
+								{label}
+							</option>
+						))}
 					</select>
 					<FieldError>{state.errors?.rolle?.[0]}</FieldError>
 				</Field>
 			) : (
-				/* Rolle ist beim Bearbeiten read-only – Änderungen sind out of scope */
-				<p className="text-sm text-muted-foreground">Rolle: {profil?.rolle}</p>
+				/* Ohne Admin-Rechte bleibt die Rolle beim Bearbeiten read-only. */
+				<p className="text-sm text-muted-foreground">
+					Rolle: {ROLLE_LABELS[profil?.rolle ?? ""] ?? profil?.rolle}
+				</p>
 			)}
 
 			<Field data-invalid={!!state.errors?.telefon}>

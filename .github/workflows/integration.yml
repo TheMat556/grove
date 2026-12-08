@@ -66,6 +66,9 @@ jobs:
           echo "SUPABASE_TEST_URL=http://127.0.0.1:54321" >> "$GITHUB_ENV"
           SERVICE_KEY=$(supabase status --output env | sed -n 's/^SERVICE_ROLE_KEY="\(.*\)"/\1/p')
           echo "SUPABASE_TEST_SERVICE_KEY=$SERVICE_KEY" >> "$GITHUB_ENV"
+          # Publishable Key für die RLS-Integrationstests (Name je CLI-Version).
+          PUBLISHABLE_KEY=$(supabase status --output env | sed -n 's/^\(PUBLISHABLE_KEY\|ANON_KEY\)="\(.*\)"/\2/p' | head -1)
+          echo "SUPABASE_TEST_PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
 
       - name: Run integration tests
         run: bun run test:integration

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -15,26 +15,47 @@ import { Label } from "@/components/ui/label";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
+type UpdatePasswordFormProps = React.ComponentPropsWithoutRef<"div"> & {
+	/**
+	 * Aus der Forgot-Password-Seite: dann wird zuerst der 6-stellige
+	 * Recovery-Code geprüft. Ohne E-Mail (Klick auf den Mail-Link) besteht
+	 * bereits eine Session und nur das neue Passwort wird gesetzt.
+	 */
+	email?: string;
+};
+
 export function UpdatePasswordForm({
+	email,
 	className,
 	...props
-}: React.ComponentPropsWithoutRef<"div">) {
+}: UpdatePasswordFormProps) {
+	const [code, setCode] = useState("");
 	const [password, setPassword] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
 	const router = useRouter();
 
-	const handleForgotPassword = async (e: React.FormEvent) => {
+	const handleUpdatePassword = async (e: FormEvent) => {
 		e.preventDefault();
 		const supabase = createClient();
 		setIsLoading(true);
 		setError(null);
 
 		try {
+			if (email) {
+				const { error } = await supabase.auth.verifyOtp({
+					email,
+					token: code.trim(),
+					type: "recovery",
+				});
+				if (error) throw error;
+			}
+
 			const { error } = await supabase.auth.updateUser({ password });
 			if (error) throw error;
-			// Update this route to redirect to an authenticated route. The user already has an active session.
+
 			router.push("/protected");
+			router.refresh();
 		} catch (error: unknown) {
 			setError(error instanceof Error ? error.message : "An error occurred");
 		} finally {
@@ -46,28 +67,49 @@ export function UpdatePasswordForm({
 		<div className={cn("flex flex-col gap-6", className)} {...props}>
 			<Card>
 				<CardHeader>
-					<CardTitle className="text-2xl">Reset Your Password</CardTitle>
+					<CardTitle className="text-2xl">Neues Passwort setzen</CardTitle>
 					<CardDescription>
-						Please enter your new password below.
+						{email
+							? `Code aus der E-Mail an ${email} eingeben und ein neues Passwort wählen.`
+							: "Bitte gib dein neues Passwort ein."}
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
-					<form onSubmit={handleForgotPassword}>
+					<form onSubmit={handleUpdatePassword}>
 						<div className="flex flex-col gap-6">
+							{email && (
+								<div className="grid gap-2">
+									<Label htmlFor="code">Code aus der E-Mail</Label>
+									<Input
+										id="code"
+										name="code"
+										inputMode="numeric"
+										autoComplete="one-time-code"
+										placeholder="123456"
+										maxLength={6}
+										required
+										value={code}
+										onChange={(e) => setCode(e.target.value)}
+									/>
+								</div>
+							)}
+
 							<div className="grid gap-2">
-								<Label htmlFor="password">New password</Label>
+								<Label htmlFor="password">Neues Passwort</Label>
 								<Input
 									id="password"
 									type="password"
-									placeholder="New password"
+									autoComplete="new-password"
 									required
 									value={password}
 									onChange={(e) => setPassword(e.target.value)}
 								/>
 							</div>
+
 							{error && <p className="text-sm text-red-500">{error}</p>}
+
 							<Button type="submit" className="w-full" disabled={isLoading}>
-								{isLoading ? "Saving..." : "Save new password"}
+								{isLoading ? "Wird gespeichert…" : "Passwort speichern"}
 							</Button>
 						</div>
 					</form>

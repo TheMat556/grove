@@ -5,6 +5,7 @@ import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { paramWert, type SuchParams } from "@/lib/filter";
+import { NurBearbeiter } from "../_crud/nur-bearbeiter";
 import { ProduktDialog } from "./produkt-dialog";
 import { ProdukteFilter, ProdukteList } from "./produkte-list";
 
@@ -43,19 +44,23 @@ export default function ProduktePage({
 					<Suspense fallback={<ListenFilterSkeleton />}>
 						<ProdukteFilter searchParams={searchParams} />
 					</Suspense>
-					<ProduktDialog
-						mode="create"
-						trigger={
-							<Button
-								size="lg"
-								aria-label="Produkt anlegen"
-								className="shrink-0"
-							>
-								<Plus />
-								<span className="hidden sm:inline">Produkt anlegen</span>
-							</Button>
-						}
-					/>
+					<Suspense fallback={null}>
+						<NurBearbeiter>
+							<ProduktDialog
+								mode="create"
+								trigger={
+									<Button
+										size="lg"
+										aria-label="Produkt anlegen"
+										className="shrink-0"
+									>
+										<Plus />
+										<span className="hidden sm:inline">Produkt anlegen</span>
+									</Button>
+								}
+							/>
+						</NurBearbeiter>
+					</Suspense>
 				</div>
 			</div>
 

@@ -160,7 +160,13 @@ site_url = "http://127.0.0.1:3000"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["https://127.0.0.1:3000"]
+additional_redirect_urls = [
+	"https://127.0.0.1:3000",
+	"http://127.0.0.1:3000/auth/callback",
+	"http://localhost:3000/auth/callback",
+	"http://127.0.0.1:3000/auth/update-password",
+	"http://localhost:3000/auth/update-password",
+]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.
@@ -223,7 +229,9 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+# Die Registrierung verschickt dafür den 6-stelligen Code aus
+# supabase/templates/confirmation.html (lokal landet die Mail in Mailpit).
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
@@ -233,15 +241,35 @@ otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
 otp_expiry = 3600
 
-# Use a production-ready SMTP server
+# E-Mail-Versand lokal: standardmäßig landen alle Mails im Mailcatcher
+# (http://127.0.0.1:54324) – nichts wird wirklich zugestellt.
+#
+# Echter Versand (z. B. um mit dem eigenen Postfach zu testen): Block
+# einkommentieren und die SMTP_HOST/PORT/USER/PASS/FROM-Variablen setzen.
+# ACHTUNG: Ohne gesetzte Variablen startet GoTrue mit leerem Host nicht.
 # [auth.email.smtp]
 # enabled = true
-# host = "smtp.sendgrid.net"
-# port = 587
-# user = "apikey"
-# pass = "env(SENDGRID_API_KEY)"
+# host = "env(SMTP_HOST)"          # z. B. smtp.resend.com
+# port = "env(SMTP_PORT)"          # 465 (SSL) oder 587 (STARTTLS)
+# user = "env(SMTP_USER)"          # bei Resend: "resend"
+# pass = "env(SMTP_PASS)"          # bei Resend: der API-Key
+# admin_email = "env(SMTP_FROM)"   # Absender, z. B. no-reply@grove.de
+# sender_name = "Grove"
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
+
+# Bestätigungs-E-Mail der Registrierung: enthält den 6-stelligen Code
+# ({{ .Token }}) zum Eingeben in der App und zusätzlich den Link
+# ({{ .ConfirmationURL }}) über /auth/confirm.
+[auth.email.template.confirmation]
+subject = "Bestätige deine E-Mail für Grove"
+content_path = "./supabase/templates/confirmation.html"
+
+# Passwort-zurücksetzen-E-Mail: 6-stelliger Code ({{ .Token }}) plus Link
+# ({{ .ConfirmationURL }}) auf /auth/update-password.
+[auth.email.template.recovery]
+subject = "Passwort zurücksetzen für Grove"
+content_path = "./supabase/templates/recovery.html"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]
@@ -319,6 +347,15 @@ max_frequency = "5s"
 # Use an external OAuth provider. The full list of providers are: `apple`, `azure`, `bitbucket`,
 # `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
 # `twitter`, `x`, `slack`, `spotify`, `workos`, `zoom`.
+# Login mit Google. Client-ID/Secret aus der Google Cloud Console (OAuth-Client,
+# Redirect-URI: <SUPABASE_URL>/auth/v1/callback) über die Env-Variablen unten
+# setzen. Lokal ist skip_nonce_check nötig (siehe Kommentar darunter).
+[auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+skip_nonce_check = true
+
 [auth.external.apple]
 enabled = false
 client_id = ""

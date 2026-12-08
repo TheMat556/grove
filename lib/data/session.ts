@@ -55,3 +55,16 @@ export const getCurrentProfil = cache(
 		return data;
 	},
 );
+
+/** True für Admins und Mitarbeitende; Gäste haben nur Leserechte. */
+export async function darfBearbeiten(): Promise<boolean> {
+	const { rolle } = await getCurrentProfil();
+	return rolle !== "gast";
+}
+
+/** Guard für Schreib-Actions: wirft, wenn der aktuelle Nutzer Gast ist. */
+export async function assertDarfAendern(): Promise<void> {
+	if (!(await darfBearbeiten())) {
+		throw new Error("Keine Berechtigung – dein Konto hat nur Leserechte.");
+	}
+}

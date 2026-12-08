@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { LadeSpinner } from "@/components/lade-spinner";
 import { getEinstellungen } from "@/lib/data/einstellungen";
+import { darfBearbeiten } from "@/lib/data/session";
 import { EinstellungenForm } from "./einstellungen-form";
 
 export default function EinstellungenPage() {
@@ -22,11 +23,20 @@ export default function EinstellungenPage() {
 }
 
 async function EinstellungenInhalt() {
-	const einstellungen = await getEinstellungen();
+	const [einstellungen, kannBearbeiten] = await Promise.all([
+		getEinstellungen(),
+		darfBearbeiten(),
+	]);
 
 	return (
 		<>
-			<EinstellungenForm einstellungen={einstellungen} />
+			{kannBearbeiten ? (
+				<EinstellungenForm einstellungen={einstellungen} />
+			) : (
+				<p className="text-sm text-muted-foreground">
+					Nur lesend – Änderungen erfordern ein Mitarbeiter- oder Admin-Konto.
+				</p>
+			)}
 			<p className="text-sm text-muted-foreground">
 				Hinweis: Der SMS-Versand selbst ist noch nicht angebunden (Provider
 				folgt). Die Einstellungen legen jetzt schon fest, wann er ausgelöst
