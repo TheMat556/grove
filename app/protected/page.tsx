@@ -44,6 +44,7 @@ import { getSaisonSelection } from "@/lib/saison-context";
 import { cn } from "@/lib/utils";
 import { zaehlungenProTag } from "@/lib/verlauf";
 import { DashboardStandFilter } from "./dashboard-stand-filter";
+import { PreisProMeterCard } from "./preis-pro-meter";
 import { setzeReservierungStatusAction } from "./reservierungen/actions";
 import { ReservierungUebersichtDialog } from "./reservierungen/reservierung-uebersicht-dialog";
 import { UmsatzProStandCard } from "./umsatz-pro-stand";
@@ -211,6 +212,10 @@ async function Dashboard({
 				/>
 			</div>
 
+			<PreisProMeterCard verkaeufe={sichtbareVerkaeufe} />
+
+			<UmsatzProStandCard verkaeufe={umsatzVerkaufe} />
+
 			<FaelligeReservierungen
 				titel="Fällige Lieferungen"
 				datumLabel="Lieferdatum"
@@ -280,8 +285,6 @@ async function Dashboard({
 					)}
 				</CardContent>
 			</Card>
-
-			<UmsatzProStandCard verkaeufe={umsatzVerkaufe} />
 		</div>
 	);
 }

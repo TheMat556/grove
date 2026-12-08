@@ -10,14 +10,24 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
+import {
 	UMSATZ_ZEITRAEUME,
 	type UmsatzVerkauf,
 	type UmsatzZeitraum,
 	umsatzProStand,
 } from "@/lib/umsatz";
-import { cn } from "@/lib/utils";
-import { selectClasses } from "./_crud/select-classes";
 import { euroFormat } from "./verkaeufe/format";
+
+const ZEITRAUM_OPTIONEN = UMSATZ_ZEITRAEUME.map(({ wert, label }) => ({
+	value: wert,
+	label,
+}));
 
 type UmsatzProStandCardProps = {
 	/** Verkäufe der Saison; aggregiert wird bei jeder Filterwahl im Client. */
@@ -38,7 +48,7 @@ export function UmsatzProStandCard({ verkaeufe }: UmsatzProStandCardProps) {
 					<div className="flex flex-col gap-1">
 						<CardTitle className="flex items-center gap-2">
 							<Store className="size-4 text-emerald-600 dark:text-emerald-400" />
-							Umsatz pro Stand
+							Umsatz
 						</CardTitle>
 						<CardDescription>
 							{zeilen.length === 0
@@ -46,20 +56,24 @@ export function UmsatzProStandCard({ verkaeufe }: UmsatzProStandCardProps) {
 								: `Gesamt: ${euroFormat.format(gesamt)}`}
 						</CardDescription>
 					</div>
-					<select
-						aria-label="Zeitraum"
+					<Select
+						items={ZEITRAUM_OPTIONEN}
 						value={zeitraum}
-						onChange={(event) =>
-							setZeitraum(event.target.value as UmsatzZeitraum)
+						onValueChange={(next) =>
+							next && setZeitraum(next as UmsatzZeitraum)
 						}
-						className={cn(selectClasses, "w-auto")}
 					>
-						{UMSATZ_ZEITRAEUME.map((option) => (
-							<option key={option.wert} value={option.wert}>
-								{option.label}
-							</option>
-						))}
-					</select>
+						<SelectTrigger aria-label="Zeitraum">
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent align="end">
+							{ZEITRAUM_OPTIONEN.map((option) => (
+								<SelectItem key={option.value} value={option.value}>
+									{option.label}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 				</div>
 			</CardHeader>
 			<CardContent>
