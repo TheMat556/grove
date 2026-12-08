@@ -230,6 +230,7 @@ export function VerkaufForm({
 									label: produktLabel(produkt, preise),
 								}))}
 								value={zeile.produkt_id || null}
+								required
 								onValueChange={(produktId) => {
 									if (!produktId) return;
 									// Preis folgt dem Produkt: Empfehlung übernehmen bzw. leeren.

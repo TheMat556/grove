@@ -79,13 +79,15 @@ SET name = EXCLUDED.name,
 -- mehrfach ausführbar, ohne Duplikate zu erzeugen.
 -- -----------------------------------------------------------------------------
 
--- Laufende Saison: 1. November bis 31. Januar des Folgejahres.
+-- Laufende Saison: Start/Ende relativ zu jetzt, damit die Saison nach jedem
+-- `db reset` (zu jeder Jahreszeit) heute enthält und die relativ datierten
+-- Verkäufe/Reservierungen der Fixtures innerhalb der Saison liegen.
 INSERT INTO tb_saison (id, name, start_datum, end_datum, active)
 VALUES (
 	'00000000-0000-4000-8000-000000000010',
 	'Saison ' || EXTRACT(YEAR FROM now())::text,
-	(date_trunc('year', now()) + interval '10 months')::date,
-	(date_trunc('year', now()) + interval '1 year 1 month' - interval '1 day')::date,
+	(now() - interval '30 days')::date,
+	(now() + interval '90 days')::date,
 	true
 )
 ON CONFLICT DO NOTHING;

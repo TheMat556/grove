@@ -177,6 +177,17 @@ async function Dashboard({
 		preis_gesamt: verkauf.preis_gesamt,
 	}));
 
+	// Meterpreis-Karte: nur die Felder über die Client-Grenze reichen, die sie braucht.
+	const preisProMeterVerkaufe = sichtbareVerkaeufe.map((verkauf) => ({
+		verkauft_am: verkauf.verkauft_am,
+		positionen: verkauf.positionen.map((position) => ({
+			menge: position.menge,
+			einzelpreis: position.einzelpreis,
+			hoehe_cm: position.hoehe_cm,
+			produkt: position.produkt ? { art: position.produkt.art } : null,
+		})),
+	}));
+
 	const smsHinweis = !einstellungen
 		? "SMS-Erinnerung noch nicht konfiguriert"
 		: einstellungen.sms_aktiv
@@ -212,7 +223,7 @@ async function Dashboard({
 				/>
 			</div>
 
-			<PreisProMeterCard verkaeufe={sichtbareVerkaeufe} />
+			<PreisProMeterCard verkaeufe={preisProMeterVerkaufe} />
 
 			<UmsatzProStandCard verkaeufe={umsatzVerkaufe} />
 

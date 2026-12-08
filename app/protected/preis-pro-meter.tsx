@@ -24,8 +24,10 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import type { VerkaufMitDetails } from "@/lib/data/verkauf";
-import { preisProMeterProTag } from "@/lib/preis-pro-meter";
+import {
+	type PreisProMeterVerkauf,
+	preisProMeterProTag,
+} from "@/lib/preis-pro-meter";
 import { formatIsoDatum } from "@/lib/saison";
 import { type UmsatzZeitraum, ZEITRAUM_OPTIONEN } from "@/lib/umsatz";
 import { euroFormat } from "./verkaeufe/format";
@@ -36,18 +38,19 @@ const meterFormat = new Intl.NumberFormat("de-DE", {
 });
 
 /**
- * Durchschnittlicher Verkaufspreis je Meter Baumhöhe, aufgeschlüsselt nach
- * Verkaufstag (Tagesumsatz ÷ Tagesmeter, damit hohe Bäume stärker wiegen), mit
- * Zeitraum-Filter wie bei der Umsatz-Karte.
+ * Durchschnittlicher Verkaufspreis je Meter Baumhöhe. Der Kopf zeigt die
+ * Kennzahl über die ganze Saison, die Tabelle die Verkaufstage des gewählten
+ * Zeitraums (Tagesumsatz ÷ Tagesmeter, damit hohe Bäume stärker wiegen).
  */
 export function PreisProMeterCard({
 	verkaeufe,
 }: {
-	verkaeufe: VerkaufMitDetails[];
+	verkaeufe: PreisProMeterVerkauf[];
 }) {
 	const [zeitraum, setZeitraum] = useState<UmsatzZeitraum>("woche");
+	const saisonTage = preisProMeterProTag(verkaeufe);
 	const tage = preisProMeterProTag(verkaeufe, zeitraum);
-	const gesamt = tage.reduce(
+	const gesamt = saisonTage.reduce(
 		(summe, tag) => ({
 			meter: summe.meter + tag.meter,
 			umsatz: summe.umsatz + tag.umsatz,
@@ -66,9 +69,9 @@ export function PreisProMeterCard({
 							Preis pro Meter
 						</CardTitle>
 						<CardDescription>
-							{tage.length === 0
-								? "Keine Baumverkäufe in diesem Zeitraum."
-								: `Ø ${euroFormat.format(durchschnitt)} pro Meter Baumhöhe.`}
+							{saisonTage.length === 0
+								? "Keine Baumverkäufe in dieser Saison."
+								: `Über die Saison: Ø ${euroFormat.format(durchschnitt)} pro Meter Baumhöhe.`}
 						</CardDescription>
 					</div>
 					<Select
@@ -92,7 +95,13 @@ export function PreisProMeterCard({
 				</div>
 			</CardHeader>
 			<CardContent>
-				{tage.length === 0 ? null : (
+				{tage.length === 0 ? (
+					saisonTage.length === 0 ? null : (
+						<p className="text-sm text-muted-foreground">
+							Keine Baumverkäufe in diesem Zeitraum.
+						</p>
+					)
+				) : (
 					<Table>
 						<TableHeader>
 							<TableRow>

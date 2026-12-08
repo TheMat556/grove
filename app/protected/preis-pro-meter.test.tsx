@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { VerkaufMitDetails } from "@/lib/data/verkauf";
+import type { PreisProMeterVerkauf } from "@/lib/preis-pro-meter";
 import { toIsoDate } from "@/lib/saison";
 
 vi.mock("@/components/ui/select", async () =>
@@ -13,7 +13,11 @@ const heute = toIsoDate(new Date());
 const vorZehnTagen = toIsoDate(new Date(Date.now() - 10 * 86_400_000));
 
 /** Baumverkauf: eine Position mit Höhe in Metern und Einzelpreis in Euro. */
-function baumVerkauf(isoTag: string, meter: number, preis: number) {
+function baumVerkauf(
+	isoTag: string,
+	meter: number,
+	preis: number,
+): PreisProMeterVerkauf {
 	return {
 		verkauft_am: `${isoTag}T10:00:00Z`,
 		positionen: [
@@ -24,7 +28,7 @@ function baumVerkauf(isoTag: string, meter: number, preis: number) {
 				produkt: { art: "Baum" },
 			},
 		],
-	} as unknown as VerkaufMitDetails;
+	};
 }
 
 describe("PreisProMeterCard", () => {
@@ -54,11 +58,25 @@ describe("PreisProMeterCard", () => {
 		expect(screen.getByRole("cell", { name: /20,00/ })).toBeInTheDocument();
 	});
 
-	it("zeigt einen Hinweis, wenn der Zeitraum keine Baumverkäufe hat", () => {
-		render(<PreisProMeterCard verkaeufe={[]} />);
+	it("zeigt die Saison-Kennzahl im Kopf, auch wenn der Zeitraum keine Verkäufe hat", () => {
+		render(
+			<PreisProMeterCard verkaeufe={[baumVerkauf(vorZehnTagen, 2, 40)]} />,
+		);
 
+		expect(screen.getByText(/Über die Saison: Ø 20,00/)).toBeInTheDocument();
 		expect(
 			screen.getByText("Keine Baumverkäufe in diesem Zeitraum."),
 		).toBeInTheDocument();
+	});
+
+	it("zeigt einen Hinweis, wenn die Saison keine Baumverkäufe hat", () => {
+		render(<PreisProMeterCard verkaeufe={[]} />);
+
+		expect(
+			screen.getByText("Keine Baumverkäufe in dieser Saison."),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByText("Keine Baumverkäufe in diesem Zeitraum."),
+		).not.toBeInTheDocument();
 	});
 });
