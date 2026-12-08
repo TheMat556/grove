@@ -1,4 +1,5 @@
 import { toIsoDate } from "@/lib/saison";
+import { type UmsatzZeitraum, zeitraumGrenze } from "@/lib/umsatz";
 
 /** Minimaler Positionsausschnitt für die Meterpreis-Auswertung. */
 export type PreisProMeterPosition = {
@@ -24,13 +25,17 @@ export type PreisProMeterTag = {
 };
 
 /**
- * Durchschnittlicher Verkaufspreis je Meter Baumhöhe pro Verkaufstag.
+ * Durchschnittlicher Verkaufspreis je Meter Baumhöhe pro Verkaufstag, optional
+ * auf einen Zeitraum begrenzt (gleiche Fenster wie die Umsatz-Auswertung).
  * Nur Baum-Positionen zählen (Kreuze haben keinen Meterpreis), Tage ohne
  * verkaufte Bäume entfallen. Sortierung: neueste zuerst.
  */
 export function preisProMeterProTag(
 	verkaeufe: PreisProMeterVerkauf[],
+	zeitraum: UmsatzZeitraum = "gesamt",
+	now = new Date(),
 ): PreisProMeterTag[] {
+	const grenze = zeitraumGrenze(zeitraum, toIsoDate(now));
 	const tage = new Map<
 		string,
 		{ baeume: number; meter: number; umsatz: number }
@@ -38,6 +43,7 @@ export function preisProMeterProTag(
 
 	for (const verkauf of verkaeufe) {
 		const datum = toIsoDate(new Date(verkauf.verkauft_am));
+		if (grenze && datum < grenze) continue;
 
 		for (const position of verkauf.positionen) {
 			if (position.produkt?.art !== "Baum") continue;

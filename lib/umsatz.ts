@@ -9,6 +9,12 @@ export const UMSATZ_ZEITRAEUME = [
 
 export type UmsatzZeitraum = (typeof UMSATZ_ZEITRAEUME)[number]["wert"];
 
+/** Auswahl-Optionen für Zeitraum-Selects (Wert + Anzeigetext). */
+export const ZEITRAUM_OPTIONEN = UMSATZ_ZEITRAEUME.map(({ wert, label }) => ({
+	value: wert,
+	label,
+}));
+
 export type UmsatzVerkauf = {
 	stand_id: string;
 	stand: string;
@@ -37,6 +43,15 @@ function grenzTag(heute: string, tage: number) {
 	return tag.toISOString().slice(0, 10);
 }
 
+/** Erster Tag des gewählten Zeitraums als ISO-Datum; undefined = ganze Saison. */
+export function zeitraumGrenze(
+	zeitraum: UmsatzZeitraum,
+	heute = toIsoDate(new Date()),
+): string | undefined {
+	const tage = ZEITRAUM_TAGE[zeitraum];
+	return tage === undefined ? undefined : grenzTag(heute, tage);
+}
+
 /**
  * Umsatz je Stand im gewählten Zeitraum, absteigend sortiert. Zeiträume sind
  * inklusive heute: "Letzte 3 Tage" = heute + 2 Tage davor, "Letzte Woche" = 7
@@ -47,9 +62,7 @@ export function umsatzProStand(
 	zeitraum: UmsatzZeitraum,
 	now = new Date(),
 ): UmsatzProStandZeile[] {
-	const heute = toIsoDate(now);
-	const zeitTage = ZEITRAUM_TAGE[zeitraum];
-	const grenze = zeitTage === undefined ? undefined : grenzTag(heute, zeitTage);
+	const grenze = zeitraumGrenze(zeitraum, toIsoDate(now));
 
 	const proStand = new Map<string, UmsatzProStandZeile>();
 	for (const verkauf of verkaeufe) {

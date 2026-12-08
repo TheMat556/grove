@@ -17,17 +17,12 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import {
-	UMSATZ_ZEITRAEUME,
 	type UmsatzVerkauf,
 	type UmsatzZeitraum,
 	umsatzProStand,
+	ZEITRAUM_OPTIONEN,
 } from "@/lib/umsatz";
 import { euroFormat } from "./verkaeufe/format";
-
-const ZEITRAUM_OPTIONEN = UMSATZ_ZEITRAEUME.map(({ wert, label }) => ({
-	value: wert,
-	label,
-}));
 
 type UmsatzProStandCardProps = {
 	/** Verkäufe der Saison; aggregiert wird bei jeder Filterwahl im Client. */

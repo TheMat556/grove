@@ -77,3 +77,41 @@ describe("preisProMeterProTag", () => {
 		expect(preisProMeterProTag([])).toEqual([]);
 	});
 });
+
+describe("preisProMeterProTag Zeitraum", () => {
+	const jetzt = new Date("2026-12-05T12:00:00Z");
+
+	it("beginnt bei 'Letzte Woche' sechs Tage vor heute", () => {
+		const tage = preisProMeterProTag(
+			[
+				{ verkauft_am: "2026-12-04T10:00:00Z", positionen: [baum(2, 1, 50)] },
+				{ verkauft_am: "2026-11-20T10:00:00Z", positionen: [baum(2, 1, 40)] },
+			],
+			"woche",
+			jetzt,
+		);
+		expect(tage.map((tag) => tag.datum)).toEqual(["2026-12-04"]);
+	});
+
+	it("zählt bei 'Heute' nur heutige Baumverkäufe", () => {
+		const tage = preisProMeterProTag(
+			[
+				{ verkauft_am: "2026-12-05T10:00:00Z", positionen: [baum(2, 1, 50)] },
+				{ verkauft_am: "2026-12-03T10:00:00Z", positionen: [baum(2, 1, 40)] },
+			],
+			"heute",
+			jetzt,
+		);
+		expect(tage.map((tag) => tag.datum)).toEqual(["2026-12-05"]);
+	});
+
+	it("liefert bei leerem Zeitraum keine Zeilen", () => {
+		expect(
+			preisProMeterProTag(
+				[{ verkauft_am: "2026-11-20T10:00:00Z", positionen: [baum(2, 1, 40)] }],
+				"heute",
+				jetzt,
+			),
+		).toEqual([]);
+	});
+});
