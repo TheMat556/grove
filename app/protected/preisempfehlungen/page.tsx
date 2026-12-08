@@ -69,8 +69,8 @@ async function PreisempfehlungenInhalt({
 				selectedId ? (
 					<Suspense fallback={<ListenFilterSkeleton />}>
 						<PreisempfehlungenFilter
-							saisonId={selectedId}
 							produkte={produkte}
+							empfehlungen={empfehlungen}
 							searchParams={searchParams}
 						/>
 					</Suspense>
@@ -102,6 +102,7 @@ async function PreisempfehlungenInhalt({
 				<PreisempfehlungenList
 					saisonId={selectedId}
 					produkte={produkte}
+					empfehlungen={empfehlungen}
 					searchParams={searchParams}
 				/>
 			) : null}

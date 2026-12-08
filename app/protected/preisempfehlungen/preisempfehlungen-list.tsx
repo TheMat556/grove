@@ -10,7 +10,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { getPreisempfehlungenBySaisonId } from "@/lib/data/preisempfehlung";
+import type { getPreisempfehlungenBySaisonId } from "@/lib/data/preisempfehlung";
 import { darfBearbeiten } from "@/lib/data/session";
 import {
 	type FilterEingabe,
@@ -57,17 +57,13 @@ function filterePreisempfehlungen(
 	};
 }
 
-async function ladePreisempfehlungen(
-	saisonId: string,
+/** Filterzustand und Produkt-Nachschlagewerk; die Empfehlungen kommen vom Aufrufer. */
+async function ladeListenKontext(
 	produkte: ProduktOption[],
 	searchParams: Promise<SuchParams>,
 ) {
-	const [empfehlungen, params] = await Promise.all([
-		getPreisempfehlungenBySaisonId(saisonId),
-		searchParams,
-	]);
+	const params = await searchParams;
 	return {
-		empfehlungen,
 		produktById: new Map(produkte.map((produkt) => [produkt.id, produkt])),
 		...leseSuchZustand(params, PREISEMPFEHLUNGEN_FILTER_KEYS),
 	};
@@ -75,16 +71,18 @@ async function ladePreisempfehlungen(
 
 /** Suchfeld und Filter für die Kopfzeile. */
 export async function PreisempfehlungenFilter({
-	saisonId,
 	produkte,
+	empfehlungen,
 	searchParams,
 }: {
-	saisonId: string;
 	produkte: ProduktOption[];
+	empfehlungen: Preisempfehlung[];
 	searchParams: Promise<SuchParams>;
 }) {
-	const { empfehlungen, produktById, q, aktiv, weitere } =
-		await ladePreisempfehlungen(saisonId, produkte, searchParams);
+	const { produktById, q, aktiv, weitere } = await ladeListenKontext(
+		produkte,
+		searchParams,
+	);
 	if (empfehlungen.length === 0) return null;
 
 	const { treffer, optionen } = filterePreisempfehlungen(
@@ -110,14 +108,15 @@ export async function PreisempfehlungenFilter({
 export async function PreisempfehlungenList({
 	saisonId,
 	produkte,
+	empfehlungen,
 	searchParams,
 }: {
 	saisonId: string;
 	produkte: ProduktOption[];
+	empfehlungen: Preisempfehlung[];
 	searchParams: Promise<SuchParams>;
 }) {
-	const { empfehlungen, produktById, q, aktiv } = await ladePreisempfehlungen(
-		saisonId,
+	const { produktById, q, aktiv } = await ladeListenKontext(
 		produkte,
 		searchParams,
 	);

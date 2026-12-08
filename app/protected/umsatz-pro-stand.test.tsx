@@ -1,53 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { ReactElement, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { toIsoDate } from "@/lib/saison";
 import type { UmsatzVerkauf } from "@/lib/umsatz";
 
-vi.mock("@/components/ui/select", async () => {
-	const { createElement, Children, isValidElement } = await import("react");
-	return {
-		Select({
-			items = [],
-			value,
-			onValueChange,
-			children,
-		}: {
-			items?: ReadonlyArray<{ value: string; label: ReactNode }>;
-			value?: string | null;
-			onValueChange?: (value: string) => void;
-			children?: ReactNode;
-		}) {
-			const trigger = Children.toArray(children).find(
-				(kid) =>
-					isValidElement(kid) &&
-					!!(kid as ReactElement<{ "aria-label"?: string }>).props[
-						"aria-label"
-					],
-			) as ReactElement<{ "aria-label"?: string }> | undefined;
-			return createElement(
-				"select",
-				{
-					"aria-label": trigger?.props["aria-label"],
-					value: value ?? undefined,
-					onChange: (event: { target: { value: string } }) =>
-						onValueChange?.(event.target.value),
-				},
-				items.map((item) =>
-					createElement(
-						"option",
-						{ key: item.value, value: item.value },
-						item.label,
-					),
-				),
-			);
-		},
-		SelectTrigger: () => null,
-		SelectContent: () => null,
-		SelectItem: () => null,
-		SelectValue: () => null,
-	};
-});
+vi.mock("@/components/ui/select", async () =>
+	(await import("@/test/select-mock")).mockSelect(),
+);
 
 import { UmsatzProStandCard } from "./umsatz-pro-stand";
 

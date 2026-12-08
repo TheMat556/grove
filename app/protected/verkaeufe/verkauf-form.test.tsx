@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./actions", () => ({
@@ -8,57 +7,9 @@ vi.mock("./actions", () => ({
 	deleteVerkaufAction: vi.fn(),
 }));
 
-vi.mock("@/components/ui/select", async () => {
-	const { createElement, Children, isValidElement } = await import("react");
-	return {
-		Select({
-			name,
-			items = [],
-			value,
-			defaultValue,
-			onValueChange,
-			children,
-		}: {
-			name?: string;
-			items?: ReadonlyArray<{ value: string; label: ReactNode }>;
-			value?: string | null;
-			defaultValue?: string;
-			onValueChange?: (value: string) => void;
-			children?: ReactNode;
-		}) {
-			const trigger = Children.toArray(children).find(
-				(kid) =>
-					isValidElement(kid) &&
-					!!(kid as ReactElement<{ id?: string }>).props.id,
-			) as ReactElement<{ id?: string }> | undefined;
-			const shared = {
-				id: trigger?.props.id,
-				name,
-				onChange: (event: { target: { value: string } }) =>
-					onValueChange?.(event.target.value),
-			};
-			return createElement(
-				"select",
-				value !== undefined && value !== null
-					? { ...shared, value }
-					: { ...shared, defaultValue },
-				createElement("option", { value: "" }),
-				items.map((item) =>
-					createElement(
-						"option",
-						{ key: item.value, value: item.value },
-						item.label,
-					),
-				),
-			);
-		},
-		SelectTrigger: () => null,
-		SelectContent: () => null,
-		SelectItem: () => null,
-		SelectValue: () => null,
-		SelectSeparator: () => null,
-	};
-});
+vi.mock("@/components/ui/select", async () =>
+	(await import("@/test/select-mock")).mockSelect(),
+);
 
 import { updateVerkaufAction } from "./actions";
 import { VerkaufForm, type VerkaufZumBearbeiten } from "./verkauf-form";
