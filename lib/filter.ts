@@ -149,6 +149,17 @@ export function listeUrl(
 	return query ? `${pathname}?${query}` : pathname;
 }
 
+/** Prüft, ob ein Filterwert aktiv ist – normalisiert wie filtereZeilen. */
+export function istFilterAktiv(
+	filter: Record<string, string[]>,
+	key: string,
+	value: string,
+): boolean {
+	return (filter[key] ?? []).some(
+		(eintrag) => normalisiere(eintrag) === normalisiere(value),
+	);
+}
+
 /** Schaltet einen Filterwert um; die Werte einer Gruppe sind eine Mehrfachauswahl. */
 export function schalteFilter(
 	filter: Record<string, string[]>,
@@ -156,8 +167,8 @@ export function schalteFilter(
 	value: string,
 ): Record<string, string[]> {
 	const aktuell = filter[key] ?? [];
-	const neu = aktuell.includes(value)
-		? aktuell.filter((eintrag) => eintrag !== value)
+	const neu = istFilterAktiv(filter, key, value)
+		? aktuell.filter((eintrag) => normalisiere(eintrag) !== normalisiere(value))
 		: [...aktuell, value];
 	return { ...filter, [key]: neu };
 }
@@ -186,7 +197,7 @@ export function filterOptionen<T>(
 	return [...anzahl.entries()]
 		.map(([value, anzahlWert]) => ({
 			value,
-			label: labels[value] ?? value,
+			label: Object.hasOwn(labels, value) ? labels[value] : value,
 			anzahl: anzahlWert,
 		}))
 		.sort((a, b) => collator.compare(a.label, b.label));

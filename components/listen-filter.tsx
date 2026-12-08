@@ -19,10 +19,26 @@ import { Input } from "@/components/ui/input";
 import {
 	anzahlFilter,
 	type FilterDefinition,
+	istFilterAktiv,
 	listeUrl,
 	schalteFilter,
 } from "@/lib/filter";
 import { cn } from "@/lib/utils";
+
+/** Vergleicht zwei Filterzustände; die Reihenfolge der Werte ist egal. */
+function filterGleich(
+	a: Record<string, string[]>,
+	b: Record<string, string[]>,
+): boolean {
+	const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+	for (const key of keys) {
+		const links = a[key] ?? [];
+		const rechts = b[key] ?? [];
+		if (links.length !== rechts.length) return false;
+		if (!links.every((wert) => rechts.includes(wert))) return false;
+	}
+	return true;
+}
 
 export type ListenFilterProps = {
 	/** Aktueller Suchbegriff aus der URL. */
@@ -58,10 +74,28 @@ export function ListenFilter({
 	const pathname = usePathname();
 	const [pending, startTransition] = useTransition();
 	const [wert, setWert] = useState(q);
+	// Angeforderte Filter lokal halten: schnelles Mehrfachauswählen darf nicht
+	// auf den noch alten `aktiv`-Prop der laufenden Server-Navigation warten.
+	const [filter, setFilter] = useState(aktiv);
+	const filterRef = useRef(aktiv);
+	const letzteFilter = useRef(aktiv);
 	// Zuletzt an die URL gesendeter Wert: verhindert, dass eine späte
 	// Server-Antwort den Cursor beim Weitertippen zurückspringt.
 	const gesendet = useRef(q);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+	useEffect(() => {
+		filterRef.current = filter;
+	}, [filter]);
+
+	// Externe Filteränderungen (Zurücksetzen, Zurück-Navigation) übernehmen,
+	// aber während unserer eigenen Navigation die neuere lokale Auswahl behalten.
+	useEffect(() => {
+		if (pending) return;
+		if (filterGleich(aktiv, letzteFilter.current)) return;
+		letzteFilter.current = aktiv;
+		setFilter(aktiv);
+	}, [aktiv, pending]);
 
 	useEffect(() => {
 		return () => clearTimeout(timer.current);
@@ -69,6 +103,9 @@ export function ListenFilter({
 
 	useEffect(() => {
 		if (q !== gesendet.current) {
+			// Externes q (z. B. Zurück-Navigation): eine noch offene, getippte
+			// Suche darf den neuen Wert nicht gleich wieder überschreiben.
+			clearTimeout(timer.current);
 			gesendet.current = q;
 			setWert(q);
 		}
@@ -83,6 +120,7 @@ export function ListenFilter({
 				weitereParams,
 			);
 			gesendet.current = naechsterWert.trim();
+			letzteFilter.current = naechsteFilter;
 			startTransition(() => router.replace(ziel, { scroll: false }));
 		},
 		[pathname, router, weitereParams],
@@ -91,31 +129,35 @@ export function ListenFilter({
 	const tippen = (neuerWert: string) => {
 		setWert(neuerWert);
 		clearTimeout(timer.current);
-		timer.current = setTimeout(() => navigiere(neuerWert, aktiv), 300);
+		timer.current = setTimeout(
+			() => navigiere(neuerWert, filterRef.current),
+			300,
+		);
 	};
 
 	const sucheLeeren = () => {
 		clearTimeout(timer.current);
 		setWert("");
-		navigiere("", aktiv);
+		navigiere("", filterRef.current);
 	};
 
 	const umschalten = (key: string, wertEintrag: string) => {
 		clearTimeout(timer.current);
-		navigiere(wert, schalteFilter(aktiv, key, wertEintrag));
+		const naechste = schalteFilter(filter, key, wertEintrag);
+		setFilter(naechste);
+		navigiere(wert, naechste);
 	};
 
 	const zuruecksetzen = () => {
 		clearTimeout(timer.current);
-		navigiere(
-			wert,
-			Object.fromEntries(
-				definitionen.map((definition) => [definition.key, []]),
-			),
+		const leer = Object.fromEntries(
+			definitionen.map((definition) => [definition.key, []]),
 		);
+		setFilter(leer);
+		navigiere(wert, leer);
 	};
 
-	const aktiveFilter = anzahlFilter(aktiv);
+	const aktiveFilter = anzahlFilter(filter);
 	const gefiltert = aktiveFilter > 0 || wert.trim() !== "";
 
 	return (
@@ -131,7 +173,7 @@ export function ListenFilter({
 				onSubmit={(event) => {
 					event.preventDefault();
 					clearTimeout(timer.current);
-					navigiere(wert, aktiv);
+					navigiere(wert, filter);
 				}}
 			>
 				<Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -174,9 +216,11 @@ export function ListenFilter({
 								{definition.optionen.map((option) => (
 									<DropdownMenuCheckboxItem
 										key={option.value}
-										checked={
-											aktiv[definition.key]?.includes(option.value) ?? false
-										}
+										checked={istFilterAktiv(
+											filter,
+											definition.key,
+											option.value,
+										)}
 										closeOnClick={false}
 										onCheckedChange={() =>
 											umschalten(definition.key, option.value)

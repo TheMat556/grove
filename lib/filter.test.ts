@@ -3,6 +3,7 @@ import {
 	anzahlFilter,
 	filtereZeilen,
 	filterOptionen,
+	istFilterAktiv,
 	leseFilter,
 	listeUrl,
 	normalisiere,
@@ -195,10 +196,24 @@ describe("listeUrl", () => {
 	});
 });
 
+describe("istFilterAktiv", () => {
+	it("vergleicht normalisiert wie filtereZeilen", () => {
+		expect(istFilterAktiv({ art: ["baum"] }, "art", "Baum")).toBe(true);
+		expect(istFilterAktiv({ art: [] }, "art", "Baum")).toBe(false);
+		expect(istFilterAktiv({}, "art", "Baum")).toBe(false);
+	});
+});
+
 describe("schalteFilter", () => {
 	it("ergänzt und entfernt Werte einer Gruppe", () => {
 		expect(schalteFilter({}, "art", "Baum")).toEqual({ art: ["Baum"] });
 		expect(schalteFilter({ art: ["Baum"] }, "art", "Baum")).toEqual({
+			art: [],
+		});
+	});
+
+	it("entfernt einen abweichend geschriebenen aktiven Wert", () => {
+		expect(schalteFilter({ art: ["baum"] }, "art", "Baum")).toEqual({
 			art: [],
 		});
 	});

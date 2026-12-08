@@ -108,6 +108,22 @@ describe("ListenFilter", () => {
 		expect(within(filterButton).getByText("2")).toBeInTheDocument();
 	});
 
+	it("verwirft eine offene Suche, wenn von außen ein neuer Begriff kommt", () => {
+		const { rerender } = rendere({ q: "" });
+
+		fireEvent.change(screen.getByRole("textbox"), {
+			target: { value: "tanne" },
+		});
+		rerender(<ListenFilter {...standardProps} q="fichte" />);
+
+		act(() => {
+			vi.advanceTimersByTime(300);
+		});
+
+		expect(replace).not.toHaveBeenCalled();
+		expect(screen.getByRole("textbox")).toHaveValue("fichte");
+	});
+
 	it("übernimmt einen neuen Suchbegriff von außen (z. B. Zurück-Navigation)", () => {
 		const { rerender } = rendere({ q: "tanne" });
 
