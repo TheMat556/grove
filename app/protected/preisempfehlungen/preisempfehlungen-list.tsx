@@ -136,6 +136,11 @@ export async function PreisempfehlungenList({
 	});
 
 	const kannBearbeiten = await darfBearbeiten();
+	// Je Produkt eine Empfehlung pro Saison (DB-Constraint): im Bearbeiten-Dialog
+	// nur freie Produkte plus das aktuell gewählte anbieten.
+	const belegteProduktIds = new Set(
+		empfehlungen.map((empfehlung) => empfehlung.produkt_id),
+	);
 	if (treffer.length === 0) {
 		return (
 			<ListeLeer>
@@ -160,6 +165,11 @@ export async function PreisempfehlungenList({
 				<TableBody>
 					{treffer.map((empfehlung) => {
 						const produkt = produktById.get(empfehlung.produkt_id);
+						const waehlbareProdukte = produkte.filter(
+							(option) =>
+								option.id === empfehlung.produkt_id ||
+								!belegteProduktIds.has(option.id),
+						);
 
 						return (
 							<TableRow key={empfehlung.id}>
@@ -176,7 +186,7 @@ export async function PreisempfehlungenList({
 											<PreisempfehlungDialog
 												mode="edit"
 												saisonId={saisonId}
-												produkte={produkte}
+												produkte={waehlbareProdukte}
 												empfehlung={empfehlung}
 												trigger={
 													<Button
