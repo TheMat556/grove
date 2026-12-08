@@ -12,10 +12,10 @@ import {
 } from "@/components/ui/table";
 import { getProdukte } from "@/lib/data/produkt";
 import {
+	type FilterEingabe,
 	filtereZeilen,
 	filterOptionen,
-	leseFilter,
-	paramWert,
+	leseSuchZustand,
 	restlicheParams,
 	SUCH_PARAM,
 	type SuchParams,
@@ -27,7 +27,6 @@ import { ProduktDialog } from "./produkt-dialog";
 export const PRODUKTE_FILTER_KEYS = ["art"] as const;
 
 type Produkt = Awaited<ReturnType<typeof getProdukte>>[number];
-type FilterEingabe = { q?: string; filter: Record<string, string[]> };
 
 function filtereProdukte(produkte: Produkt[], { q, filter }: FilterEingabe) {
 	return {
@@ -48,8 +47,7 @@ async function ladeProdukte(searchParams: Promise<SuchParams>) {
 	return {
 		produkte,
 		params,
-		q: paramWert(params[SUCH_PARAM]) ?? "",
-		aktiv: leseFilter(params, PRODUKTE_FILTER_KEYS),
+		...leseSuchZustand(params, PRODUKTE_FILTER_KEYS),
 	};
 }
 

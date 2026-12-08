@@ -13,10 +13,10 @@ import {
 } from "@/components/ui/table";
 import { getSaisons } from "@/lib/data/saison";
 import {
+	type FilterEingabe,
 	filtereZeilen,
 	filterOptionen,
-	leseFilter,
-	paramWert,
+	leseSuchZustand,
 	restlicheParams,
 	SUCH_PARAM,
 	type SuchParams,
@@ -29,7 +29,6 @@ export const SAISONS_FILTER_KEYS = ["status"] as const;
 const STATUS_LABELS = { aktiv: "Aktiv", inaktiv: "Inaktiv" };
 
 type Saison = Awaited<ReturnType<typeof getSaisons>>[number];
-type FilterEingabe = { q?: string; filter: Record<string, string[]> };
 
 const saisonStatus = (saison: Saison) =>
 	istAktiv(saison.start_datum, saison.end_datum) ? "aktiv" : "inaktiv";
@@ -53,8 +52,7 @@ async function ladeSaisons(searchParams: Promise<SuchParams>) {
 	return {
 		saisons,
 		params,
-		q: paramWert(params[SUCH_PARAM]) ?? "",
-		aktiv: leseFilter(params, SAISONS_FILTER_KEYS),
+		...leseSuchZustand(params, SAISONS_FILTER_KEYS),
 	};
 }
 

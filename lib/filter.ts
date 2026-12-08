@@ -57,6 +57,17 @@ export function anzahlFilter(filter: Record<string, string[]>): number {
 	);
 }
 
+/** Suchbegriff und aktive Filterwerte einer Listen-Seite. */
+export type FilterEingabe = { q?: string; filter: Record<string, string[]> };
+
+/** Suchbegriff (`q`) und aktive Filterwerte aus den Query-Parametern lesen. */
+export function leseSuchZustand(params: SuchParams, keys: readonly string[]) {
+	return {
+		q: paramWert(params[SUCH_PARAM]) ?? "",
+		aktiv: leseFilter(params, keys),
+	};
+}
+
 /**
  * Normalisiert Text für den Vergleich: Kleinschreibung, ohne Diakritika,
  * „ß“ als „ss“ (damit „Straße“ auch „Strasse“ findet).

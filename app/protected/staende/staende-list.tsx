@@ -12,10 +12,10 @@ import {
 } from "@/components/ui/table";
 import { getStaendeMitStandort, type StandMitStandort } from "@/lib/data/stand";
 import {
+	type FilterEingabe,
 	filtereZeilen,
 	filterOptionen,
-	leseFilter,
-	paramWert,
+	leseSuchZustand,
 	restlicheParams,
 	SUCH_PARAM,
 	type SuchParams,
@@ -25,8 +25,6 @@ import { deleteStandAction } from "./actions";
 import { StandDialog } from "./stand-dialog";
 
 export const STAENDE_FILTER_KEYS = ["ort"] as const;
-
-type FilterEingabe = { q?: string; filter: Record<string, string[]> };
 
 function filtereStaende(
 	staende: StandMitStandort[],
@@ -58,8 +56,7 @@ async function ladeStaende(searchParams: Promise<SuchParams>) {
 	return {
 		staende,
 		params,
-		q: paramWert(params[SUCH_PARAM]) ?? "",
-		aktiv: leseFilter(params, STAENDE_FILTER_KEYS),
+		...leseSuchZustand(params, STAENDE_FILTER_KEYS),
 	};
 }
 

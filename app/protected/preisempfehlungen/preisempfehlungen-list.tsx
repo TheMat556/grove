@@ -12,10 +12,10 @@ import {
 } from "@/components/ui/table";
 import { getPreisempfehlungenBySaisonId } from "@/lib/data/preisempfehlung";
 import {
+	type FilterEingabe,
 	filtereZeilen,
 	filterOptionen,
-	leseFilter,
-	paramWert,
+	leseSuchZustand,
 	restlicheParams,
 	SUCH_PARAM,
 	type SuchParams,
@@ -31,7 +31,6 @@ type Preisempfehlung = Awaited<
 	ReturnType<typeof getPreisempfehlungenBySaisonId>
 >[number];
 type ProduktOption = { id: string; art: string; bezeichnung: string };
-type FilterEingabe = { q?: string; filter: Record<string, string[]> };
 
 function filterePreisempfehlungen(
 	empfehlungen: Preisempfehlung[],
@@ -72,8 +71,7 @@ async function ladePreisempfehlungen(
 		empfehlungen,
 		produktById: new Map(produkte.map((produkt) => [produkt.id, produkt])),
 		params,
-		q: paramWert(params[SUCH_PARAM]) ?? "",
-		aktiv: leseFilter(params, PREISEMPFEHLUNGEN_FILTER_KEYS),
+		...leseSuchZustand(params, PREISEMPFEHLUNGEN_FILTER_KEYS),
 	};
 }
 

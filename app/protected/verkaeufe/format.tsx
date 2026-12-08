@@ -11,11 +11,13 @@ export const euroFormat = new Intl.NumberFormat("de-DE", {
 	currency: "EUR",
 });
 
-const statusLabels = {
+/** Labels der Reservierungs-Status; „ohne“ nur als Verkaufs-Filterwert. */
+export const RESERVIERUNGS_STATUS_LABELS: Record<string, string> = {
 	offen: "Offen",
 	erfuellt: "Erfüllt",
 	storniert: "Storniert",
-} as const;
+	ohne: "Ohne Reservierung",
+};
 
 export function versandLabel(versandart: string) {
 	return versandart === "lieferung" ? "Lieferung" : "Abholung";
@@ -47,7 +49,7 @@ export function StatusBadge({ status }: { status: string }) {
 				: "secondary";
 	return (
 		<Badge variant={variant}>
-			{statusLabels[status as keyof typeof statusLabels] ?? status}
+			{RESERVIERUNGS_STATUS_LABELS[status] ?? status}
 		</Badge>
 	);
 }

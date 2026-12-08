@@ -16,31 +16,28 @@ import {
 } from "@/lib/data/reservierung";
 import {
 	type FilterDefinition,
+	type FilterEingabe,
 	filtereZeilen,
 	filterOptionen,
-	leseFilter,
-	paramWert,
+	leseSuchZustand,
 	restlicheParams,
 	SUCH_PARAM,
 	type SuchParams,
 } from "@/lib/filter";
 import { formatIsoDatum } from "@/lib/saison";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
-import { euroFormat, StatusBadge, versandLabel } from "../verkaeufe/format";
+import {
+	euroFormat,
+	RESERVIERUNGS_STATUS_LABELS,
+	StatusBadge,
+	versandLabel,
+} from "../verkaeufe/format";
 import { deleteReservierungAction } from "./actions";
 import { ReservierungDialog } from "./reservierung-dialog";
 import { ReservierungUebersichtDialog } from "./reservierung-uebersicht-dialog";
 import { ReservierungStatusToggle } from "./status-toggle";
 
 export const RESERVIERUNGEN_FILTER_KEYS = ["status", "stand"] as const;
-
-const STATUS_LABELS: Record<string, string> = {
-	offen: "Offen",
-	erfuellt: "Erfüllt",
-	storniert: "Storniert",
-};
-
-type FilterEingabe = { q?: string; filter: Record<string, string[]> };
 
 function filtereReservierungen(
 	reservierungen: ReservierungMitDetails[],
@@ -56,7 +53,7 @@ function filtereReservierungen(
 					reservierung.stand?.bezeichnung,
 					reservierung.anmerkung,
 					versandLabel(reservierung.versandart),
-					STATUS_LABELS[reservierung.status],
+					RESERVIERUNGS_STATUS_LABELS[reservierung.status],
 				],
 				filter: {
 					status: (reservierung) => reservierung.status,
@@ -71,7 +68,7 @@ function filtereReservierungen(
 				optionen: filterOptionen(
 					reservierungen,
 					(reservierung) => reservierung.status,
-					STATUS_LABELS,
+					RESERVIERUNGS_STATUS_LABELS,
 				),
 			},
 			{
@@ -97,8 +94,7 @@ async function ladeReservierungen(
 	return {
 		reservierungen,
 		params,
-		q: paramWert(params[SUCH_PARAM]) ?? "",
-		aktiv: leseFilter(params, RESERVIERUNGEN_FILTER_KEYS),
+		...leseSuchZustand(params, RESERVIERUNGEN_FILTER_KEYS),
 	};
 }
 

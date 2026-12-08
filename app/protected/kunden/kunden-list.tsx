@@ -12,10 +12,10 @@ import {
 } from "@/components/ui/table";
 import { getKunden } from "@/lib/data/kunde";
 import {
+	type FilterEingabe,
 	filtereZeilen,
 	filterOptionen,
-	leseFilter,
-	paramWert,
+	leseSuchZustand,
 	restlicheParams,
 	SUCH_PARAM,
 	type SuchParams,
@@ -29,7 +29,6 @@ export const KUNDEN_FILTER_KEYS = ["typ"] as const;
 const TYP_LABELS = { firma: "Firma", privat: "Privat" };
 
 type Kunde = Awaited<ReturnType<typeof getKunden>>[number];
-type FilterEingabe = { q?: string; filter: Record<string, string[]> };
 
 const kundeTyp = (kunde: Kunde) => (kunde.ist_firma ? "firma" : "privat");
 
@@ -58,8 +57,7 @@ async function ladeKunden(searchParams: Promise<SuchParams>) {
 	return {
 		kunden,
 		params,
-		q: paramWert(params[SUCH_PARAM]) ?? "",
-		aktiv: leseFilter(params, KUNDEN_FILTER_KEYS),
+		...leseSuchZustand(params, KUNDEN_FILTER_KEYS),
 	};
 }
 

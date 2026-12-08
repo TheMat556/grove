@@ -5,6 +5,7 @@ import {
 	filterOptionen,
 	istFilterAktiv,
 	leseFilter,
+	leseSuchZustand,
 	listeUrl,
 	normalisiere,
 	paramWert,
@@ -75,6 +76,15 @@ describe("anzahlFilter", () => {
 	it("zählt gesetzte Werte über alle Gruppen", () => {
 		expect(anzahlFilter({ art: ["Baum"], ort: [] })).toBe(1);
 		expect(anzahlFilter({})).toBe(0);
+	});
+});
+
+describe("leseSuchZustand", () => {
+	it("liest Suchbegriff und aktive Filter auf einmal", () => {
+		expect(leseSuchZustand({ q: " tanne ", typ: ["Baum"] }, ["typ"])).toEqual({
+			q: "tanne",
+			aktiv: { typ: ["Baum"] },
+		});
 	});
 });
 

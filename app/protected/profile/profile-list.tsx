@@ -13,10 +13,10 @@ import {
 import { getProfile } from "@/lib/data/profil";
 import {
 	type FilterDefinition,
+	type FilterEingabe,
 	filtereZeilen,
 	filterOptionen,
-	leseFilter,
-	paramWert,
+	leseSuchZustand,
 	restlicheParams,
 	SUCH_PARAM,
 	type SuchParams,
@@ -35,7 +35,6 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 type Profil = Awaited<ReturnType<typeof getProfile>>[number];
-type FilterEingabe = { q?: string; filter: Record<string, string[]> };
 
 const profilRolle = (profil: Profil) => profil.rolle;
 const profilStatus = (profil: Profil) => (profil.aktiv ? "aktiv" : "inaktiv");
@@ -75,8 +74,7 @@ async function ladeProfile(searchParams: Promise<SuchParams>) {
 	return {
 		profile,
 		params,
-		q: paramWert(params[SUCH_PARAM]) ?? "",
-		aktiv: leseFilter(params, PROFILE_FILTER_KEYS),
+		...leseSuchZustand(params, PROFILE_FILTER_KEYS),
 	};
 }
 

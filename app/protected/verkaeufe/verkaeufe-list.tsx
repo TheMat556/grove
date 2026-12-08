@@ -17,10 +17,10 @@ import {
 } from "@/lib/data/verkauf";
 import {
 	type FilterDefinition,
+	type FilterEingabe,
 	filtereZeilen,
 	filterOptionen,
-	leseFilter,
-	paramWert,
+	leseSuchZustand,
 	restlicheParams,
 	SUCH_PARAM,
 	type SuchParams,
@@ -33,6 +33,7 @@ import {
 	datumFormat,
 	euroFormat,
 	offenerBetrag,
+	RESERVIERUNGS_STATUS_LABELS,
 	StatusBadge,
 	versandLabel,
 } from "./format";
@@ -40,15 +41,6 @@ import { VerkaufDialog } from "./verkauf-dialog";
 import { VerkaufUebersichtDialog } from "./verkauf-uebersicht-dialog";
 
 export const VERKAEUFE_FILTER_KEYS = ["stand", "reservierung"] as const;
-
-const RESERVIERUNG_LABELS: Record<string, string> = {
-	offen: "Offen",
-	erfuellt: "Erfüllt",
-	storniert: "Storniert",
-	ohne: "Ohne Reservierung",
-};
-
-type FilterEingabe = { q?: string; filter: Record<string, string[]> };
 
 function artikelText(positionen: VerkaufMitDetails["positionen"]) {
 	return (
@@ -101,7 +93,7 @@ function filtereVerkaeufe(
 				optionen: filterOptionen(
 					verkaeufe,
 					reservierungsStatus,
-					RESERVIERUNG_LABELS,
+					RESERVIERUNGS_STATUS_LABELS,
 				),
 			},
 		] satisfies FilterDefinition[],
@@ -119,8 +111,7 @@ async function ladeVerkaeufe(
 	return {
 		verkaeufe,
 		params,
-		q: paramWert(params[SUCH_PARAM]) ?? "",
-		aktiv: leseFilter(params, VERKAEUFE_FILTER_KEYS),
+		...leseSuchZustand(params, VERKAEUFE_FILTER_KEYS),
 	};
 }
 

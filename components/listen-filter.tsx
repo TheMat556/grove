@@ -25,20 +25,19 @@ import {
 } from "@/lib/filter";
 import { cn } from "@/lib/utils";
 
-/** Vergleicht zwei Filterzustände; die Reihenfolge der Werte ist egal. */
-function filterGleich(
+/** Vergleichsschlüssel eines Filterzustands; die Werte-Reihenfolge ist egal. */
+const filterSchluessel = (filter: Record<string, string[]>) =>
+	JSON.stringify(
+		Object.entries(filter)
+			.filter(([, werte]) => werte.length > 0)
+			.map(([key, werte]) => [key, [...werte].sort()]),
+	);
+
+/** Vergleicht zwei Filterzustände; leere Gruppen zählen als nicht gesetzt. */
+const filterGleich = (
 	a: Record<string, string[]>,
 	b: Record<string, string[]>,
-): boolean {
-	const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-	for (const key of keys) {
-		const links = a[key] ?? [];
-		const rechts = b[key] ?? [];
-		if (links.length !== rechts.length) return false;
-		if (!links.every((wert) => rechts.includes(wert))) return false;
-	}
-	return true;
-}
+) => filterSchluessel(a) === filterSchluessel(b);
 
 export type ListenFilterProps = {
 	/** Aktueller Suchbegriff aus der URL. */
@@ -77,16 +76,15 @@ export function ListenFilter({
 	// Angeforderte Filter lokal halten: schnelles Mehrfachauswählen darf nicht
 	// auf den noch alten `aktiv`-Prop der laufenden Server-Navigation warten.
 	const [filter, setFilter] = useState(aktiv);
-	const filterRef = useRef(aktiv);
 	const letzteFilter = useRef(aktiv);
+	const filterRef = useRef(aktiv);
+	// Im Render aktuell halten: das entprellte Timer-Callback liest den
+	// neuesten Filterstand, ohne dafür einen eigenen Effekt zu brauchen.
+	filterRef.current = filter;
 	// Zuletzt an die URL gesendeter Wert: verhindert, dass eine späte
 	// Server-Antwort den Cursor beim Weitertippen zurückspringt.
 	const gesendet = useRef(q);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-	useEffect(() => {
-		filterRef.current = filter;
-	}, [filter]);
 
 	// Externe Filteränderungen (Zurücksetzen, Zurück-Navigation) übernehmen,
 	// aber während unserer eigenen Navigation die neuere lokale Auswahl behalten.
