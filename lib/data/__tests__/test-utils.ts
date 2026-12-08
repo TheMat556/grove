@@ -55,6 +55,11 @@ function uniqueEmail(): string {
 
 let saisonYear = 2200;
 
+/** Nächstes freies Saisonjahr für Fixtures (kollidiert nicht mit Seed/App-Daten). */
+export function uniqueSaisonYear(): number {
+	return saisonYear++;
+}
+
 /** Eindeutiger, nicht überlappender Saison-Zeitraum für Fixtures. */
 export function uniqueSaisonRange() {
 	const year = saisonYear++;

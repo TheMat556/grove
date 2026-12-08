@@ -7,6 +7,7 @@ import {
 	hasSupabase,
 	uid,
 	uniqueSaisonRange,
+	uniqueSaisonYear,
 } from "./test-utils";
 
 const crud = createTestCrud({
@@ -80,37 +81,41 @@ describe.skipIf(!hasSupabase)("tb_saison CRUD", () => {
 	});
 
 	it("rejects an overlapping saison", async () => {
+		// Eigenes, sonst unbenutztes Jahr: Seed- oder App-Daten dürfen den
+		// erwarteten Erfolg des ersten Anlegens nicht verhindern.
+		const jahr = uniqueSaisonYear();
 		const saison = await crud.create({
 			name: `test-${uid()}`,
-			start_datum: "2027-01-01",
-			end_datum: "2027-03-31",
+			start_datum: `${jahr}-01-01`,
+			end_datum: `${jahr}-06-30`,
 		});
 		createdIds.push(saison.id);
 
 		await expect(
 			crud.create({
 				name: `test-${uid()}`,
-				start_datum: "2027-03-31",
-				end_datum: "2027-06-30",
+				start_datum: `${jahr}-06-01`,
+				end_datum: `${jahr}-12-31`,
 			}),
 		).rejects.toThrow(/saison_zeitraum_ueberlappt_nicht/);
 	});
 
 	it("rejects updating a saison into an overlapping range", async () => {
+		const jahr = uniqueSaisonYear();
 		const first = await crud.create({
 			name: `test-${uid()}`,
-			start_datum: "2028-01-01",
-			end_datum: "2028-03-31",
+			start_datum: `${jahr}-01-01`,
+			end_datum: `${jahr}-03-31`,
 		});
 		const second = await crud.create({
 			name: `test-${uid()}`,
-			start_datum: "2028-07-01",
-			end_datum: "2028-09-30",
+			start_datum: `${jahr}-07-01`,
+			end_datum: `${jahr}-09-30`,
 		});
 		createdIds.push(first.id, second.id);
 
 		await expect(
-			crud.update(second.id, { start_datum: "2028-03-31" }),
+			crud.update(second.id, { start_datum: `${jahr}-03-31` }),
 		).rejects.toThrow(/saison_zeitraum_ueberlappt_nicht/);
 	});
 
