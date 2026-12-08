@@ -4,8 +4,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { NumberField } from "@/components/ui/number-field";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import type { Preisempfehlung } from "@/lib/schemas/preisempfehlung";
-import { selectClasses } from "../_crud/select-classes";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createPreisempfehlungAction,
@@ -47,23 +53,30 @@ export function PreisempfehlungForm({
 
 			<Field data-invalid={!!state.errors?.produkt_id}>
 				<FieldLabel htmlFor={`${mode}-empfehlung-produkt`}>Produkt</FieldLabel>
-				<select
-					id={`${mode}-empfehlung-produkt`}
+				<Select
 					name="produkt_id"
-					className={selectClasses}
-					defaultValue={empfehlung?.produkt_id ?? ""}
-					aria-invalid={!!state.errors?.produkt_id}
+					items={produkte.map((produkt) => ({
+						value: produkt.id,
+						label: `${produkt.art} ${produkt.bezeichnung}`,
+					}))}
+					defaultValue={empfehlung?.produkt_id}
 					required
 				>
-					<option value="" disabled>
-						Bitte wählen…
-					</option>
-					{produkte.map((produkt) => (
-						<option key={produkt.id} value={produkt.id}>
-							{produkt.art} {produkt.bezeichnung}
-						</option>
-					))}
-				</select>
+					<SelectTrigger
+						id={`${mode}-empfehlung-produkt`}
+						className="w-full"
+						aria-invalid={!!state.errors?.produkt_id}
+					>
+						<SelectValue placeholder="Bitte wählen…" />
+					</SelectTrigger>
+					<SelectContent>
+						{produkte.map((produkt) => (
+							<SelectItem key={produkt.id} value={produkt.id}>
+								{produkt.art} {produkt.bezeichnung}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
 				<FieldError>{state.errors?.produkt_id?.[0]}</FieldError>
 			</Field>
 

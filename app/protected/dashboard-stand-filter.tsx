@@ -1,8 +1,13 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { cn } from "@/lib/utils";
-import { selectClasses } from "./_crud/select-classes";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 
 const ALLE_STAENDE = "alle";
 
@@ -24,7 +29,18 @@ export function DashboardStandFilter({
 	const pathname = usePathname();
 	const searchParams = useSearchParams();
 
-	function waehle(standId: string) {
+	const value = selectedId ?? ALLE_STAENDE;
+	const items = [
+		{ value: ALLE_STAENDE, label: "Alle Stände" },
+		...staende.map((stand) => ({
+			value: stand.id,
+			label: stand.bezeichnung,
+		})),
+	];
+
+	function waehle(standId: string | null) {
+		if (!standId || standId === value) return;
+
 		const params = new URLSearchParams(searchParams.toString());
 		if (standId === ALLE_STAENDE) {
 			params.delete("stand");
@@ -37,18 +53,17 @@ export function DashboardStandFilter({
 	}
 
 	return (
-		<select
-			aria-label="Stand"
-			value={selectedId ?? ALLE_STAENDE}
-			onChange={(event) => waehle(event.target.value)}
-			className={cn(selectClasses, "w-auto")}
-		>
-			<option value={ALLE_STAENDE}>Alle Stände</option>
-			{staende.map((stand) => (
-				<option key={stand.id} value={stand.id}>
-					{stand.bezeichnung}
-				</option>
-			))}
-		</select>
+		<Select items={items} value={value} onValueChange={waehle}>
+			<SelectTrigger aria-label="Stand">
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent>
+				{items.map((item) => (
+					<SelectItem key={item.value} value={item.value}>
+						{item.label}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
 	);
 }

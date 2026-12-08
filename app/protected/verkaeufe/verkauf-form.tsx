@@ -7,10 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NumberField } from "@/components/ui/number-field";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { preisGesamt } from "@/lib/schemas/verkauf";
 import type { Tables } from "@/lib/supabase/database.types";
-import { selectClasses } from "../_crud/select-classes";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createVerkaufAction,
@@ -76,6 +82,17 @@ const FELDER = [
 	["hoehe_cm", "Höhe (cm)", 0, 1],
 ] as const;
 
+/** Produktname inkl. Preisempfehlung der Saison, falls vorhanden. */
+function produktLabel(
+	produkt: { id: string; art: string; bezeichnung: string },
+	preise: Record<string, number>,
+): string {
+	const preis = preise[produkt.id];
+	return `${produkt.art} ${produkt.bezeichnung}${
+		preis === undefined ? "" : ` – ${euroFormat.format(preis)}`
+	}`;
+}
+
 type VerkaufFormProps = {
 	saisonId: string;
 	staende: Array<{ id: string; bezeichnung: string }>;
@@ -134,23 +151,30 @@ export function VerkaufForm({
 
 			<Field data-invalid={!!state.errors?.stand_id}>
 				<FieldLabel htmlFor="verkauf-stand">Stand</FieldLabel>
-				<select
-					id="verkauf-stand"
+				<Select
 					name="stand_id"
-					className={selectClasses}
-					defaultValue={verkauf?.stand_id ?? ""}
-					aria-invalid={!!state.errors?.stand_id}
+					items={staende.map((stand) => ({
+						value: stand.id,
+						label: stand.bezeichnung,
+					}))}
+					defaultValue={verkauf?.stand_id}
 					required
 				>
-					<option value="" disabled>
-						Bitte wählen…
-					</option>
-					{staende.map((stand) => (
-						<option key={stand.id} value={stand.id}>
-							{stand.bezeichnung}
-						</option>
-					))}
-				</select>
+					<SelectTrigger
+						id="verkauf-stand"
+						className="w-full"
+						aria-invalid={!!state.errors?.stand_id}
+					>
+						<SelectValue placeholder="Bitte wählen…" />
+					</SelectTrigger>
+					<SelectContent>
+						{staende.map((stand) => (
+							<SelectItem key={stand.id} value={stand.id}>
+								{stand.bezeichnung}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
 				<FieldError>{state.errors?.stand_id?.[0]}</FieldError>
 			</Field>
 
@@ -200,32 +224,32 @@ export function VerkaufForm({
 					>
 						<Field className="gap-1">
 							<FieldLabel htmlFor={`produkt-${zeile.key}`}>Produkt</FieldLabel>
-							<select
-								id={`produkt-${zeile.key}`}
-								className={selectClasses}
-								value={zeile.produkt_id}
-								onChange={(event) => {
-									const produktId = event.target.value;
+							<Select
+								items={produkte.map((produkt) => ({
+									value: produkt.id,
+									label: produktLabel(produkt, preise),
+								}))}
+								value={zeile.produkt_id || null}
+								onValueChange={(produktId) => {
+									if (!produktId) return;
 									// Preis folgt dem Produkt: Empfehlung übernehmen bzw. leeren.
 									aendern(zeile.key, {
 										produkt_id: produktId,
 										einzelpreis: preise[produktId] ?? null,
 									});
 								}}
-								required
 							>
-								<option value="" disabled>
-									Produkt wählen…
-								</option>
-								{produkte.map((produkt) => (
-									<option key={produkt.id} value={produkt.id}>
-										{produkt.art} {produkt.bezeichnung}
-										{preise[produkt.id] === undefined
-											? ""
-											: ` – ${euroFormat.format(preise[produkt.id])}`}
-									</option>
-								))}
-							</select>
+								<SelectTrigger id={`produkt-${zeile.key}`} className="w-full">
+									<SelectValue placeholder="Produkt wählen…" />
+								</SelectTrigger>
+								<SelectContent>
+									{produkte.map((produkt) => (
+										<SelectItem key={produkt.id} value={produkt.id}>
+											{produktLabel(produkt, preise)}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
 						</Field>
 
 						<div className="grid gap-2 sm:grid-cols-3">
