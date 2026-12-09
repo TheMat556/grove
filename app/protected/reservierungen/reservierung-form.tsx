@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CalendarPlus, Check } from "lucide-react";
 import {
 	type ReactNode,
 	useCallback,
@@ -113,6 +113,18 @@ export function ReservierungForm({
 	// laufen zwei Server-Actions gleichzeitig und legen den Kunden doppelt an.
 	const [kundeWirdAngelegt, setKundeWirdAngelegt] = useState(false);
 	const submitGesperrt = isPending || kundeWirdAngelegt;
+
+	/** Beschriftung samt Icon des Absende-Buttons (Dialog und Listen-Seite gleich). */
+	const submitInhalt = (
+		<>
+			{mode === "create" ? <CalendarPlus aria-hidden /> : <Check aria-hidden />}
+			{isPending
+				? "Speichern…"
+				: mode === "create"
+					? "Reservierung anlegen"
+					: "Änderungen speichern"}
+		</>
+	);
 
 	// Ein gewählter (oder gerade angelegter) Kunde macht den Fehler der letzten
 	// Server-Antwort ungültig – sonst bliebe „Ungültiger Kunde." stehen.
@@ -387,21 +399,17 @@ export function ReservierungForm({
 			{additionalActions ? (
 				<div className="flex flex-wrap items-center justify-end gap-2">
 					{additionalActions}
-					<Button type="submit" disabled={submitGesperrt}>
-						{isPending
-							? "Speichern…"
-							: mode === "create"
-								? "Reservierung anlegen"
-								: "Änderungen speichern"}
+					<Button
+						type="submit"
+						disabled={submitGesperrt}
+						className="w-full sm:w-52"
+					>
+						{submitInhalt}
 					</Button>
 				</div>
 			) : (
 				<Button type="submit" disabled={submitGesperrt} className="self-end">
-					{isPending
-						? "Speichern…"
-						: mode === "create"
-							? "Reservierung anlegen"
-							: "Änderungen speichern"}
+					{submitInhalt}
 				</Button>
 			)}
 		</form>
