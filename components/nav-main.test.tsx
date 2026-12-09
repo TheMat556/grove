@@ -34,15 +34,9 @@ beforeAll(() => {
 		configurable: true,
 		value: 500,
 	});
-	window.matchMedia = ((query: string) => ({
-		matches: true,
-		media: query,
-		onchange: null,
-		addListener: vi.fn(),
-		removeListener: vi.fn(),
+	window.matchMedia = (() => ({
 		addEventListener: vi.fn(),
 		removeEventListener: vi.fn(),
-		dispatchEvent: vi.fn(),
 	})) as unknown as typeof window.matchMedia;
 });
 

@@ -7,9 +7,5 @@ import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
  * und beim Nachladen der Leisten-Platzhalter erscheint.
  */
 export function FilterLeiste({ children }: { children: ReactNode }) {
-	return (
-		<div className="flex min-w-0 justify-end">
-			<Suspense fallback={<ListenFilterSkeleton />}>{children}</Suspense>
-		</div>
-	);
+	return <Suspense fallback={<ListenFilterSkeleton />}>{children}</Suspense>;
 }

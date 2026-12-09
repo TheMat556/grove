@@ -322,13 +322,7 @@ export async function VerkaeufeList({
 					})}
 				</TableBody>
 			</Table>
-			<TabellenFuss
-				seite={ausschnitt.seite}
-				seiten={ausschnitt.seiten}
-				proSeite={ausschnitt.proSeite}
-				gesamt={ausschnitt.gesamt}
-				sichtbar={ausschnitt.zeilen.length}
-			/>
+			<TabellenFuss ausschnitt={ausschnitt} />
 		</div>
 	);
 }

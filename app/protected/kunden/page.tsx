@@ -1,9 +1,7 @@
 import { Plus } from "lucide-react";
-import { Suspense } from "react";
-import { LadeSpinner } from "@/components/lade-spinner";
 import { Button } from "@/components/ui/button";
 import type { SuchParams } from "@/lib/filter";
-import { FilterLeiste } from "../_crud/filter-leiste";
+import { ListenBereich } from "../_crud/listen-bereich";
 import { NurBearbeiter } from "../_crud/nur-bearbeiter";
 import { SeitenKopf } from "../_crud/seiten-kopf";
 import { KundeDialog } from "./kunde-dialog";
@@ -39,14 +37,9 @@ export default function KundenPage({
 				}
 			/>
 
-			<div className="flex flex-col gap-3">
-				<FilterLeiste>
-					<KundenFilter searchParams={searchParams} />
-				</FilterLeiste>
-				<Suspense fallback={<LadeSpinner />}>
-					<KundenList searchParams={searchParams} />
-				</Suspense>
-			</div>
+			<ListenBereich filter={<KundenFilter searchParams={searchParams} />}>
+				<KundenList searchParams={searchParams} />
+			</ListenBereich>
 		</div>
 	);
 }

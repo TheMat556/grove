@@ -1,9 +1,7 @@
 import { Plus } from "lucide-react";
-import { Suspense } from "react";
-import { LadeSpinner } from "@/components/lade-spinner";
 import { Button } from "@/components/ui/button";
 import type { SuchParams } from "@/lib/filter";
-import { FilterLeiste } from "../_crud/filter-leiste";
+import { ListenBereich } from "../_crud/listen-bereich";
 import { NurBearbeiter } from "../_crud/nur-bearbeiter";
 import { SeitenKopf } from "../_crud/seiten-kopf";
 import { SaisonDialog } from "./saison-dialog";
@@ -38,14 +36,9 @@ export default function SaisonsPage({
 				}
 			/>
 
-			<div className="flex flex-col gap-3">
-				<FilterLeiste>
-					<SaisonsFilter searchParams={searchParams} />
-				</FilterLeiste>
-				<Suspense fallback={<LadeSpinner />}>
-					<SaisonsList searchParams={searchParams} />
-				</Suspense>
-			</div>
+			<ListenBereich filter={<SaisonsFilter searchParams={searchParams} />}>
+				<SaisonsList searchParams={searchParams} />
+			</ListenBereich>
 		</div>
 	);
 }

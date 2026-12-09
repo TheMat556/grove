@@ -14,17 +14,12 @@ import {
 	PRO_SEITE_PARAM,
 	SEITE_PARAM,
 	SEITENGROESSEN,
+	type Seitenteil,
 	STANDARD_SEITENGROESSE,
 } from "@/lib/filter";
 
-export type TabellenFussProps = {
-	seite: number;
-	seiten: number;
-	proSeite: number;
-	gesamt: number;
-	/** Zeilen der aktuellen Seite. */
-	sichtbar: number;
-};
+/** Ausschnitt der Liste: geklemmte Seitennummer, Größe und Gesamtzahl. */
+export type TabellenFussProps = { ausschnitt: Seitenteil<unknown> };
 
 const SEITENGROESSEN_OPTIONEN = SEITENGROESSEN.map((zahl) => ({
 	value: String(zahl),
@@ -36,13 +31,8 @@ const SEITENGROESSEN_OPTIONEN = SEITENGROESSEN.map((zahl) => ({
  * und Blättern. Schreibt `seite`/`pro-seite` in die URL, der Server schneidet
  * die Seite aus – Standardwerte bleiben aus der URL.
  */
-export function TabellenFuss({
-	seite,
-	seiten,
-	proSeite,
-	gesamt,
-	sichtbar,
-}: TabellenFussProps) {
+export function TabellenFuss({ ausschnitt }: TabellenFussProps) {
+	const { seite, seiten, proSeite, gesamt } = ausschnitt;
 	const router = useRouter();
 	const pfad = usePathname();
 	const params = useSearchParams();
@@ -67,6 +57,7 @@ export function TabellenFuss({
 	}
 
 	const von = (seite - 1) * proSeite + 1;
+	const bis = Math.min(von + proSeite - 1, gesamt);
 
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2 border-t px-2 py-2">
@@ -88,7 +79,7 @@ export function TabellenFuss({
 					</SelectContent>
 				</Select>
 				<span className="truncate text-sm text-muted-foreground">
-					{von}–{von + sichtbar - 1} von {gesamt} Einträgen
+					{von}–{bis} von {gesamt} Einträgen
 				</span>
 			</div>
 

@@ -396,22 +396,16 @@ export function ReservierungForm({
 				</Alert>
 			)}
 
-			{additionalActions ? (
-				<div className="flex flex-wrap items-center justify-end gap-2">
-					{additionalActions}
-					<Button
-						type="submit"
-						disabled={submitGesperrt}
-						className="w-full sm:w-52"
-					>
-						{submitInhalt}
-					</Button>
-				</div>
-			) : (
-				<Button type="submit" disabled={submitGesperrt} className="self-end">
+			<div className="flex flex-wrap items-center justify-end gap-2">
+				{additionalActions}
+				<Button
+					type="submit"
+					disabled={submitGesperrt}
+					className={additionalActions ? "w-full sm:w-52" : undefined}
+				>
 					{submitInhalt}
 				</Button>
-			)}
+			</div>
 		</form>
 	);
 }
