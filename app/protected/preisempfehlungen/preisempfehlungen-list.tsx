@@ -1,6 +1,7 @@
 import { Pencil } from "lucide-react";
 import { ListeLeer } from "@/components/liste-leer";
 import { ListenFilter } from "@/components/listen-filter";
+import { TabellenFuss } from "@/components/tabellen-fuss";
 import { Button } from "@/components/ui/button";
 import {
 	Table,
@@ -17,6 +18,7 @@ import {
 	filterOptionen,
 	leseSuchZustand,
 	type SuchParams,
+	schneideSeite,
 } from "@/lib/filter";
 import type { Preisempfehlung } from "@/lib/schemas/preisempfehlung";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
@@ -116,7 +118,7 @@ export async function PreisempfehlungenList({
 	empfehlungen: Preisempfehlung[];
 	searchParams: Promise<SuchParams>;
 }) {
-	const { produktById, q, aktiv } = await ladeListenKontext(
+	const { produktById, q, aktiv, seite, proSeite } = await ladeListenKontext(
 		produkte,
 		searchParams,
 	);
@@ -143,6 +145,8 @@ export async function PreisempfehlungenList({
 		);
 	}
 
+	const ausschnitt = schneideSeite(treffer, { seite, proSeite });
+
 	return (
 		<div className="rounded-xl border">
 			<Table>
@@ -157,7 +161,7 @@ export async function PreisempfehlungenList({
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{treffer.map((empfehlung) => {
+					{ausschnitt.zeilen.map((empfehlung) => {
 						const produkt = produktById.get(empfehlung.produkt_id);
 						// Je Produkt eine Empfehlung pro Saison: aktuelles plus freie.
 						const waehlbareProdukte = produkt
@@ -204,6 +208,13 @@ export async function PreisempfehlungenList({
 					})}
 				</TableBody>
 			</Table>
+			<TabellenFuss
+				seite={ausschnitt.seite}
+				seiten={ausschnitt.seiten}
+				proSeite={ausschnitt.proSeite}
+				gesamt={ausschnitt.gesamt}
+				sichtbar={ausschnitt.zeilen.length}
+			/>
 		</div>
 	);
 }

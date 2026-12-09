@@ -1,6 +1,7 @@
 import { Eye, Pencil } from "lucide-react";
 import { ListeLeer } from "@/components/liste-leer";
 import { ListenFilter } from "@/components/listen-filter";
+import { TabellenFuss } from "@/components/tabellen-fuss";
 import { Button } from "@/components/ui/button";
 import {
 	Table,
@@ -22,6 +23,7 @@ import {
 	filterOptionen,
 	leseSuchZustand,
 	type SuchParams,
+	schneideSeite,
 } from "@/lib/filter";
 import { formatIsoDatum } from "@/lib/saison";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
@@ -142,10 +144,8 @@ export async function ReservierungenList({
 	kunden,
 	searchParams,
 }: ReservierungenListProps) {
-	const { reservierungen, q, aktiv } = await ladeReservierungen(
-		saisonId,
-		searchParams,
-	);
+	const { reservierungen, q, aktiv, seite, proSeite } =
+		await ladeReservierungen(saisonId, searchParams);
 
 	if (reservierungen.length === 0) {
 		return (
@@ -169,6 +169,8 @@ export async function ReservierungenList({
 		);
 	}
 
+	const ausschnitt = schneideSeite(treffer, { seite, proSeite });
+
 	return (
 		<div className="rounded-xl border">
 			<Table>
@@ -185,7 +187,7 @@ export async function ReservierungenList({
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{treffer.map((reservierung) => (
+					{ausschnitt.zeilen.map((reservierung) => (
 						<TableRow key={reservierung.id}>
 							<TableCell className="whitespace-nowrap">
 								{formatIsoDatum(reservierung.geplantes_datum)}
@@ -257,6 +259,13 @@ export async function ReservierungenList({
 					))}
 				</TableBody>
 			</Table>
+			<TabellenFuss
+				seite={ausschnitt.seite}
+				seiten={ausschnitt.seiten}
+				proSeite={ausschnitt.proSeite}
+				gesamt={ausschnitt.gesamt}
+				sichtbar={ausschnitt.zeilen.length}
+			/>
 		</div>
 	);
 }

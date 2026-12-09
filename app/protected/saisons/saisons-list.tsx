@@ -1,6 +1,7 @@
 import { Pencil } from "lucide-react";
 import { ListeLeer } from "@/components/liste-leer";
 import { ListenFilter } from "@/components/listen-filter";
+import { TabellenFuss } from "@/components/tabellen-fuss";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +20,7 @@ import {
 	filterOptionen,
 	leseSuchZustand,
 	type SuchParams,
+	schneideSeite,
 } from "@/lib/filter";
 import { formatIsoDatum, istAktiv } from "@/lib/saison";
 import { SaisonDialog } from "./saison-dialog";
@@ -84,7 +86,8 @@ export async function SaisonsList({
 }: {
 	searchParams: Promise<SuchParams>;
 }) {
-	const { saisons, q, aktiv } = await ladeSaisons(searchParams);
+	const { saisons, q, aktiv, seite, proSeite } =
+		await ladeSaisons(searchParams);
 
 	if (saisons.length === 0) {
 		return (
@@ -101,6 +104,8 @@ export async function SaisonsList({
 		return <ListeLeer>Keine Saisons für Suche oder Filter gefunden.</ListeLeer>;
 	}
 
+	const ausschnitt = schneideSeite(treffer, { seite, proSeite });
+
 	return (
 		<div className="rounded-xl border">
 			<Table>
@@ -116,7 +121,7 @@ export async function SaisonsList({
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{treffer.map((saison) => (
+					{ausschnitt.zeilen.map((saison) => (
 						<TableRow key={saison.id}>
 							<TableCell className="font-medium">{saison.name}</TableCell>
 							<TableCell>{formatIsoDatum(saison.start_datum)}</TableCell>
@@ -149,6 +154,13 @@ export async function SaisonsList({
 					))}
 				</TableBody>
 			</Table>
+			<TabellenFuss
+				seite={ausschnitt.seite}
+				seiten={ausschnitt.seiten}
+				proSeite={ausschnitt.proSeite}
+				gesamt={ausschnitt.gesamt}
+				sichtbar={ausschnitt.zeilen.length}
+			/>
 		</div>
 	);
 }

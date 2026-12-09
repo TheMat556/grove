@@ -1,6 +1,7 @@
 import { Pencil } from "lucide-react";
 import { ListeLeer } from "@/components/liste-leer";
 import { ListenFilter } from "@/components/listen-filter";
+import { TabellenFuss } from "@/components/tabellen-fuss";
 import { Button } from "@/components/ui/button";
 import {
 	Table,
@@ -18,6 +19,7 @@ import {
 	filterOptionen,
 	leseSuchZustand,
 	type SuchParams,
+	schneideSeite,
 } from "@/lib/filter";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
 import { deleteKundeAction } from "./actions";
@@ -89,7 +91,7 @@ export async function KundenList({
 }: {
 	searchParams: Promise<SuchParams>;
 }) {
-	const { kunden, q, aktiv } = await ladeKunden(searchParams);
+	const { kunden, q, aktiv, seite, proSeite } = await ladeKunden(searchParams);
 
 	if (kunden.length === 0) {
 		return (
@@ -105,6 +107,8 @@ export async function KundenList({
 	if (treffer.length === 0) {
 		return <ListeLeer>Keine Kunden für Suche oder Filter gefunden.</ListeLeer>;
 	}
+
+	const ausschnitt = schneideSeite(treffer, { seite, proSeite });
 
 	return (
 		<div className="rounded-xl border">
@@ -122,7 +126,7 @@ export async function KundenList({
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{treffer.map((kunde) => (
+					{ausschnitt.zeilen.map((kunde) => (
 						<TableRow key={kunde.id}>
 							<TableCell className="font-medium">{kunde.name}</TableCell>
 							<TableCell>{TYP_LABELS[kundeTyp(kunde)]}</TableCell>
@@ -157,6 +161,13 @@ export async function KundenList({
 					))}
 				</TableBody>
 			</Table>
+			<TabellenFuss
+				seite={ausschnitt.seite}
+				seiten={ausschnitt.seiten}
+				proSeite={ausschnitt.proSeite}
+				gesamt={ausschnitt.gesamt}
+				sichtbar={ausschnitt.zeilen.length}
+			/>
 		</div>
 	);
 }
