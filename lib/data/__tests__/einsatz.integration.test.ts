@@ -1,95 +1,166 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { einsatzInsertSchema } from "@/lib/schemas/einsatz";
-import { createFixtures, createTestCrud, hasSupabase } from "./test-utils";
-
-const crudEinsatz = createTestCrud({
-	table: "tb_einsatz",
-	insertSchema: einsatzInsertSchema,
-	labels: { singular: "Einsatz", plural: "Einsätze" },
-});
+import type { Database } from "@/lib/supabase/database.types";
+import { createFixtures, getClient, hasSupabase } from "./test-utils";
 
 const fixtures = createFixtures();
 
-async function createEinsatz(overrides: Partial<Record<string, unknown>> = {}) {
-	const saison = await fixtures.createSaison();
-	const stand = await fixtures.createStand();
-	const profilId = await fixtures.getProfilId();
+// Trigger 00058: der Stand mit den meisten Verkäufen je Profil und Tag.
+// Jeder Test nutzt eigene Tage, weil alle dieselbe Profil-ID teilen.
+describe.skipIf(!hasSupabase)("Einsatz aus Verkäufen (Trigger 00058)", () => {
+	const als = (tag: string, stunde: number) =>
+		`${tag}T${String(stunde).padStart(2, "0")}:00:00+01:00`;
 
-	const e = await crudEinsatz.create({
-		saison_id: saison.id,
-		stand_id: stand.id,
-		profil_id: profilId,
-		von: "2026-06-15",
-		bis: null,
-		...overrides,
-	});
-	fixtures.track("tb_einsatz", e.id);
-	return e;
-}
+	type VerkaufInsert = Database["public"]["Tables"]["tb_verkauf"]["Insert"];
 
-describe.skipIf(!hasSupabase)("tb_einsatz CRUD", () => {
-	it("creates einsatz with given von", async () => {
-		const e = await createEinsatz();
-		expect(e.von).toBe("2026-06-15");
-		expect(e.bis).toBeNull();
-		expect(e.saison_id).toBeDefined();
-		expect(e.stand_id).toBeDefined();
-		expect(e.profil_id).toBeDefined();
-	});
+	async function createVerkauf(overrides: Omit<VerkaufInsert, "preis_gesamt">) {
+		const { data, error } = await getClient()
+			.from("tb_verkauf")
+			.insert({ preis_gesamt: 10, ...overrides })
+			.select()
+			.single();
+		if (error) throw error;
+		fixtures.track("tb_verkauf", data.id);
+		return data;
+	}
 
-	it("creates einsatz with bis", async () => {
-		const e = await createEinsatz({ bis: "2026-07-15" });
-		expect(e.bis).toBe("2026-07-15");
-	});
-
-	it("reads all einsätze", async () => {
-		const created = await createEinsatz();
-		const all = await crudEinsatz.getAll();
-
-		expect(all.some((r) => r.id === created.id)).toBe(true);
-	});
-
-	it("updates einsatz von", async () => {
-		const e = await createEinsatz();
-		const updated = await crudEinsatz.update(e.id, { von: "2026-07-01" });
-
-		expect(updated.von).toBe("2026-07-01");
-	});
-
-	it("deletes einsatz", async () => {
-		const e = await createEinsatz();
-		await crudEinsatz.remove(e.id);
-	});
-});
-
-describe.skipIf(!hasSupabase)("tb_einsatz by saison", () => {
-	it("filters einsätze by saison_id", async () => {
-		const saison = await fixtures.createSaison();
-		const stand = await fixtures.createStand();
+	async function leseEinsatz(von: string) {
 		const profilId = await fixtures.getProfilId();
+		const { data } = await getClient()
+			.from("tb_einsatz")
+			.select("id, stand_id, bis, saison_id")
+			.eq("profil_id", profilId)
+			.eq("von", von)
+			.maybeSingle();
+		// Trigger-Zeilen selbst fürs Cleanup vormerken (nachAll löscht Verkäufe
+		// zuerst, der Trigger entfernt dann ohnehin die leeren Tage).
+		if (data) fixtures.track("tb_einsatz", data.id);
+		return data;
+	}
 
-		const e1 = await crudEinsatz.create({
+	it("schreibt den häufigsten Stand des Verkaufstages", async () => {
+		const tag = "2027-03-05";
+		const saison = await fixtures.createSaison();
+		const profilId = await fixtures.getProfilId();
+		const standA = await fixtures.createStand();
+		const standB = await fixtures.createStand();
+
+		await createVerkauf({
+			saison_id: saison.id,
+			stand_id: standA.id,
+			profil_id: profilId,
+			verkauft_am: als(tag, 10),
+		});
+		expect((await leseEinsatz(tag))?.stand_id).toBe(standA.id);
+
+		await createVerkauf({
+			saison_id: saison.id,
+			stand_id: standB.id,
+			profil_id: profilId,
+			verkauft_am: als(tag, 11),
+		});
+		await createVerkauf({
+			saison_id: saison.id,
+			stand_id: standB.id,
+			profil_id: profilId,
+			verkauft_am: als(tag, 12),
+		});
+
+		const einsatz = await leseEinsatz(tag);
+		expect(einsatz?.stand_id).toBe(standB.id);
+		expect(einsatz?.bis).toBe(tag);
+		expect(einsatz?.saison_id).toBe(saison.id);
+	});
+
+	it("entfernt den Einsatz, wenn der letzte Verkauf des Tages entfällt", async () => {
+		const tag = "2027-03-06";
+		const saison = await fixtures.createSaison();
+		const profilId = await fixtures.getProfilId();
+		const stand = await fixtures.createStand();
+		const verkauf = await createVerkauf({
 			saison_id: saison.id,
 			stand_id: stand.id,
 			profil_id: profilId,
-			von: "2026-06-15",
-			bis: null,
+			verkauft_am: als(tag, 9),
 		});
-		fixtures.track("tb_einsatz", e1.id);
 
-		const e2 = await crudEinsatz.create({
+		expect((await leseEinsatz(tag))?.stand_id).toBe(stand.id);
+
+		const { error } = await getClient()
+			.from("tb_verkauf")
+			.delete()
+			.eq("id", verkauf.id);
+		if (error) throw error;
+		expect(await leseEinsatz(tag)).toBeNull();
+	});
+
+	it("zieht den alten Tag nach, wenn ein Verkauf den Tag wechselt", async () => {
+		const tag = "2027-03-07";
+		const neuTag = "2027-03-08";
+		const saison = await fixtures.createSaison();
+		const profilId = await fixtures.getProfilId();
+		const stand = await fixtures.createStand();
+		const verkauf = await createVerkauf({
 			saison_id: saison.id,
 			stand_id: stand.id,
 			profil_id: profilId,
-			von: "2026-07-01",
-			bis: "2026-07-15",
+			verkauft_am: als(tag, 8),
 		});
-		fixtures.track("tb_einsatz", e2.id);
 
-		const data = await crudEinsatz.getBySaisonId(saison.id);
+		expect((await leseEinsatz(tag))?.stand_id).toBe(stand.id);
 
-		expect(data).toHaveLength(2);
-		expect(data.map((r) => r.id).sort()).toEqual([e1.id, e2.id].sort());
+		const { error } = await getClient()
+			.from("tb_verkauf")
+			.update({ verkauft_am: als(neuTag, 10) })
+			.eq("id", verkauf.id);
+		if (error) throw error;
+
+		expect(await leseEinsatz(tag)).toBeNull();
+		expect((await leseEinsatz(neuTag))?.stand_id).toBe(stand.id);
+	});
+
+	it("fasst aufeinanderfolgende Tage am selben Stand zusammen", async () => {
+		const saison = await fixtures.createSaison();
+		const profilId = await fixtures.getProfilId();
+		const stand = await fixtures.createStand();
+		const andererStand = await fixtures.createStand();
+
+		await createVerkauf({
+			saison_id: saison.id,
+			stand_id: stand.id,
+			profil_id: profilId,
+			verkauft_am: als("2027-04-01", 10),
+		});
+		await createVerkauf({
+			saison_id: saison.id,
+			stand_id: stand.id,
+			profil_id: profilId,
+			verkauft_am: als("2027-04-02", 11),
+		});
+
+		const zeitraum = await leseEinsatz("2027-04-01");
+		expect(zeitraum?.stand_id).toBe(stand.id);
+		expect(zeitraum?.bis).toBe("2027-04-02");
+		// Kein eigener Zeilenstart am Folgetag – der Tag liegt im Zeitraum.
+		expect(await leseEinsatz("2027-04-02")).toBeNull();
+
+		// Lücke am 03., anderer Stand am 05.: je eigener Zeitraum.
+		await createVerkauf({
+			saison_id: saison.id,
+			stand_id: stand.id,
+			profil_id: profilId,
+			verkauft_am: als("2027-04-04", 12),
+		});
+		await createVerkauf({
+			saison_id: saison.id,
+			stand_id: andererStand.id,
+			profil_id: profilId,
+			verkauft_am: als("2027-04-05", 13),
+		});
+
+		expect((await leseEinsatz("2027-04-04"))?.bis).toBe("2027-04-04");
+		const folgetag = await leseEinsatz("2027-04-05");
+		expect(folgetag?.stand_id).toBe(andererStand.id);
+		expect(folgetag?.bis).toBe("2027-04-05");
 	});
 });

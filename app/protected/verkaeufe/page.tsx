@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import { Suspense } from "react";
 import { LadeSpinner } from "@/components/lade-spinner";
 import { Button } from "@/components/ui/button";
+import { getHeutigerEinsatzStand } from "@/lib/data/einsatz";
 import { getKunden } from "@/lib/data/kunde";
 import { getPreisempfehlungenBySaisonId } from "@/lib/data/preisempfehlung";
 import { getProdukte } from "@/lib/data/produkt";
@@ -34,16 +35,23 @@ async function VerkaeufeInhalt({
 	searchParams: Promise<SuchParams>;
 }) {
 	const { saisons, selectedId } = await getSaisonSelection();
-	const [staende, produkte, kunden, preisempfehlungen, kannBearbeiten] =
-		await Promise.all([
-			getStaende(),
-			getProdukte(),
-			getKunden(),
-			selectedId
-				? getPreisempfehlungenBySaisonId(selectedId)
-				: Promise.resolve([]),
-			darfBearbeiten(),
-		]);
+	const [
+		staende,
+		produkte,
+		kunden,
+		preisempfehlungen,
+		einsatzStand,
+		kannBearbeiten,
+	] = await Promise.all([
+		getStaende(),
+		getProdukte(),
+		getKunden(),
+		selectedId
+			? getPreisempfehlungenBySaisonId(selectedId)
+			: Promise.resolve([]),
+		getHeutigerEinsatzStand(),
+		darfBearbeiten(),
+	]);
 	const preise = Object.fromEntries(
 		preisempfehlungen.map((empfehlung) => [
 			empfehlung.produkt_id,
@@ -77,6 +85,7 @@ async function VerkaeufeInhalt({
 						produkte={produkte}
 						preise={preise}
 						kunden={kunden}
+						defaultStandId={einsatzStand ?? undefined}
 						trigger={
 							<Button
 								size="lg"
