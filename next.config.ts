@@ -3,6 +3,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
 	cacheComponents: true,
+	// Router-Cache: besuchte dynamische Seiten 30 s wiederverwenden statt bei
+	// jedem Klick neu zu fetchen. Aktionen aktualisieren die aktuelle Route
+	// trotzdem sofort; andere Routen sind höchstens 30 s alt.
+	experimental: {
+		staleTimes: { dynamic: 30 },
+	},
 };
 
 export default withSentryConfig(nextConfig, {
