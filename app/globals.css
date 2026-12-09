@@ -142,6 +142,27 @@
 	--sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Mobile: komplette rem-basierte UI proportional größer rendern – uniformer
+   Zoom, Proportionen und Layout bleiben identisch.
+   pointer:coarse = echte Touch-Geräte; max-width spiegelt useIsMobile (<768px)
+   und deckt DevTools-/Fenstertests ohne Touch-Emulation ab.
+   Kalibrier-Knopf: 18px hier drehen (17px = 1.0625rem, 19px = 1.1875rem).
+   ponytail: Tailwind-v4-Breakpoints sind rem-basiert und wandern mit –
+   md: greift erst bei 864px statt 768px; nur kosmetisch, per --breakpoint-*
+   in px fixbar, falls es je auffällt. */
+@media (pointer: coarse), (max-width: 767px) {
+	html {
+		font-size: 1.125rem; /* 18px */
+	}
+
+	/* Select-Einträge: Upstream-Default py-1 lässt Zeilen auch nach dem Zoom
+	   bei ~31px – zu schmal zum Treffen. 45px auf Touch (Apple-HIG-Minimum),
+	   Desktop-Dichte unverändert. */
+	[data-slot="select-item"] {
+		min-height: 2.5rem;
+	}
+}
+
 @layer base {
 	* {
 		@apply border-border outline-ring/50;

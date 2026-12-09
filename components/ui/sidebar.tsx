@@ -212,6 +212,11 @@ function Sidebar({
 
 	return (
 		<div
+			// ponytail: React warnt, wenn eine Browser-Extension vor der Hydration
+			// Attribute an dieses Element hängt (beobachtet: aria-hidden). Server-HTML
+			// und Client-Props sind nachweislich identisch – die Warnung ist Rauschen.
+			// suppressHydrationWarning deckt nur dieses Element ab, kein globaler Stummschalter.
+			suppressHydrationWarning
 			className="group peer hidden text-sidebar-foreground md:block"
 			data-state={state}
 			data-collapsible={state === "collapsed" ? collapsible : ""}

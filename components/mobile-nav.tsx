@@ -15,6 +15,10 @@ import { cn } from "@/lib/utils";
 export function MobileNav({ kannBearbeiten }: { kannBearbeiten: boolean }) {
 	return (
 		<nav
+			// ponytail: gleiche Ursache wie in ui/sidebar.tsx – eine Browser-Extension
+			// hängt vor der Hydration aria-hidden an das Landmark. Server-HTML und
+			// Client-Props sind identisch; die Warnung ist Rauschen, kein App-Bug.
+			suppressHydrationWarning
 			aria-label="Hauptnavigation"
 			className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
 		>
