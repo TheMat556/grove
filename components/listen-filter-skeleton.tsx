@@ -7,11 +7,10 @@ import { Skeleton } from "@/components/ui/skeleton";
  */
 export function ListenFilterSkeleton() {
 	return (
-		<div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2">
-			<Skeleton className="mr-auto h-4 w-16 rounded" />
-			<Skeleton className="h-9 w-full rounded-lg sm:w-64" />
-			<Skeleton className="h-9 w-20 rounded-lg" />
-			<Skeleton className="hidden h-4 w-14 sm:block" />
+		<div className="flex w-full min-w-0 items-center justify-end gap-2">
+			<Skeleton className="mr-auto hidden h-4 w-16 rounded sm:block" />
+			<Skeleton className="h-9 min-w-0 flex-1 rounded-lg sm:w-64 sm:flex-none" />
+			<Skeleton className="h-9 w-20 shrink-0 rounded-lg" />
 		</div>
 	);
 }

@@ -163,7 +163,10 @@ export function ListenFilter({
 			<span
 				aria-live="polite"
 				className={cn(
-					"mr-auto text-sm whitespace-nowrap text-muted-foreground",
+					// Mobil steht die Trefferzahl im Tabellenfuß; hier bliebe sonst
+					// kein Platz für Suchfeld und Filter in einer Zeile. `sr-only`
+					// hält die Live-Region trotzdem für Screenreader vor.
+					"mr-auto sr-only text-sm whitespace-nowrap text-muted-foreground sm:not-sr-only",
 					pending && "opacity-60",
 				)}
 			>
@@ -174,7 +177,7 @@ export function ListenFilter({
 
 			<form
 				aria-label="Suchen"
-				className="relative w-full min-w-0 sm:w-64"
+				className="relative min-w-0 flex-1 sm:w-64 sm:flex-none"
 				onSubmit={(event) => {
 					event.preventDefault();
 					clearTimeout(timer.current);
