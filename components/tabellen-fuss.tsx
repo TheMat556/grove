@@ -60,14 +60,17 @@ export function TabellenFuss({ ausschnitt }: TabellenFussProps) {
 	const bis = Math.min(von + proSeite - 1, gesamt);
 
 	return (
-		<div className="flex flex-wrap items-center justify-between gap-2 border-t px-2 py-2">
+		<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t px-2 py-2">
 			<div className="flex min-w-0 items-center gap-2">
 				<Select
 					items={SEITENGROESSEN_OPTIONEN}
 					value={String(proSeite)}
 					onValueChange={waehleGroesse}
 				>
-					<SelectTrigger aria-label="Einträge pro Seite" className="w-20">
+					<SelectTrigger
+						aria-label="Einträge pro Seite"
+						className="w-20 shrink-0"
+					>
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
@@ -78,8 +81,10 @@ export function TabellenFuss({ ausschnitt }: TabellenFussProps) {
 						))}
 					</SelectContent>
 				</Select>
+				{/* Mobil kurze Form, damit Bereich und Blättern in eine Zeile passen. */}
 				<span className="truncate text-sm text-muted-foreground">
-					{von}–{bis} von {gesamt} Einträgen
+					{von}–{bis} von {gesamt}
+					<span className="hidden sm:inline"> Einträgen</span>
 				</span>
 			</div>
 
@@ -94,7 +99,12 @@ export function TabellenFuss({ ausschnitt }: TabellenFussProps) {
 					<ChevronLeft />
 				</Button>
 				<span className="text-sm whitespace-nowrap text-muted-foreground">
-					Seite {seite} von {seiten}
+					<span className="sm:hidden">
+						{seite}/{seiten}
+					</span>
+					<span className="hidden sm:inline">
+						Seite {seite} von {seiten}
+					</span>
 				</span>
 				<Button
 					variant="outline"
