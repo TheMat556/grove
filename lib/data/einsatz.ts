@@ -1,3 +1,4 @@
+import { ladeAlleSeiten } from "@/lib/data/pagination";
 import { getCurrentProfilId } from "@/lib/data/session";
 import { toIsoDate } from "@/lib/saison";
 import { createClient } from "@/lib/supabase/server";
@@ -15,13 +16,22 @@ export async function getEinsaetzeBySaisonId(
 	saisonId: string,
 ): Promise<EinsatzMitNamen[]> {
 	const supabase = await createClient();
-	const { data, error } = await supabase
-		.from("tb_einsatz")
-		.select("id, von, bis, stand:tb_stand(bezeichnung), profil:tb_profil(name)")
-		.eq("saison_id", saisonId)
-		.order("von", { ascending: false });
-	if (error) throw new Error("Einsätze konnten nicht geladen werden");
-	return (data ?? []) as EinsatzMitNamen[];
+	// `id` als zweites Sortierkriterium: stabile Seiten über den 1000er-Block
+	// hinaus (mehrere Profile können am selben Tag eingesetzt sein).
+	const zeilen = await ladeAlleSeiten(
+		(von, bis) =>
+			supabase
+				.from("tb_einsatz")
+				.select(
+					"id, von, bis, stand:tb_stand(bezeichnung), profil:tb_profil(name)",
+				)
+				.eq("saison_id", saisonId)
+				.order("von", { ascending: false })
+				.order("id")
+				.range(von, bis),
+		"Einsätze konnten nicht geladen werden",
+	);
+	return zeilen as EinsatzMitNamen[];
 }
 
 /**

@@ -17,6 +17,12 @@ CREATE OR REPLACE FUNCTION fn_einsatz_aktualisieren(p_profil uuid)
 RETURNS void
 LANGUAGE sql
 AS $$
+	-- Nebenläufige Verkäufe desselben Profils: Neuableitungen desselben
+	-- Profils serialisieren, damit jede den Stand der vorherigen Transaktion
+	-- sieht, statt ihre Zeilen zu übersehen. Transaktionsbezogen, also
+	-- ab Transactionsende wieder frei.
+	SELECT pg_advisory_xact_lock(hashtextextended(p_profil::text, 0));
+
 	DELETE FROM tb_einsatz WHERE profil_id = p_profil;
 
 	WITH tage AS (
@@ -50,11 +56,7 @@ AS $$
 	)
 	INSERT INTO tb_einsatz (saison_id, stand_id, profil_id, von, bis)
 	SELECT saison_id, stand_id, p_profil, von, bis
-	FROM zeitraeume
-	-- Nur ein Puffer für den seltenen Fall zweier gleichzeitiger Verkäufe
-	-- desselben Profils: die verlierende Transaktion überspringt, die nächste
-	-- Verkaufsänderung leitet ohnehin alles neu ab.
-	ON CONFLICT (profil_id, von) DO NOTHING;
+	FROM zeitraeume;
 $$;
 
 CREATE OR REPLACE FUNCTION fn_verkauf_einsatz() RETURNS trigger
@@ -77,3 +79,9 @@ END $$;
 CREATE TRIGGER trg_verkauf_einsatz
 	AFTER INSERT OR UPDATE OR DELETE ON tb_verkauf
 	FOR EACH ROW EXECUTE FUNCTION fn_verkauf_einsatz();
+
+-- Backfill: Zeiträume auch für Profile ableiten, deren Verkäufe vor dem
+-- Trigger liegen – sonst erschiene der Einsatz erst beim nächsten Verkauf.
+-- Frische Umgebungen ohne Verkäufe: no-op.
+SELECT fn_einsatz_aktualisieren(profil_id)
+FROM (SELECT DISTINCT profil_id FROM tb_verkauf) p;
