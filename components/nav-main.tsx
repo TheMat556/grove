@@ -5,6 +5,7 @@ import {
 	CalendarDays,
 	LayoutDashboard,
 	type LucideIcon,
+	MapPin,
 	Package,
 	Receipt,
 	Settings,
@@ -44,6 +45,11 @@ const items: NavItem[] = [
 		title: "Reservierungen",
 		url: "/protected/reservierungen",
 		icon: CalendarCheck,
+	},
+	{
+		title: "Einsätze",
+		url: "/protected/einsaetze",
+		icon: MapPin,
 	},
 	{
 		title: "Preisempfehlungen",

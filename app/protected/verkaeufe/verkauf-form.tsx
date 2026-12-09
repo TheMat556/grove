@@ -101,6 +101,8 @@ type VerkaufFormProps = {
 	preise: Record<string, number>;
 	/** Nur im Bearbeiten-Modus: bestehender Verkauf inkl. Positionen. */
 	verkauf?: VerkaufZumBearbeiten;
+	/** Vorauswahl des Stand-Selects für neue Verkäufe (heutiger Einsatz-Stand). */
+	defaultStandId?: string;
 	/** Nach Erfolg: gespeicherter Verkauf für den optionalen Reservierungsschritt. */
 	onSuccess?: (state: VerkaufFormState) => void;
 };
@@ -112,6 +114,7 @@ export function VerkaufForm({
 	produkte,
 	preise,
 	verkauf,
+	defaultStandId,
 	onSuccess,
 }: VerkaufFormProps) {
 	const { state, isPending, formProps } = useServerForm(
@@ -157,7 +160,7 @@ export function VerkaufForm({
 						value: stand.id,
 						label: stand.bezeichnung,
 					}))}
-					defaultValue={verkauf?.stand_id}
+					defaultValue={verkauf?.stand_id ?? defaultStandId}
 					required
 				>
 					<SelectTrigger

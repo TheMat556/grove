@@ -17,6 +17,8 @@ type VerkaufDialogProps = {
 	kunden: Array<{ id: string; name: string }>;
 	/** Gesetzt = Bearbeiten-Modus. */
 	verkauf?: VerkaufZumBearbeiten;
+	/** Vorauswahl des Stand-Selects für neue Verkäufe (heutiger Einsatz-Stand). */
+	defaultStandId?: string;
 	trigger: ReactElement;
 };
 
@@ -36,6 +38,7 @@ export function VerkaufDialog({
 	preise,
 	kunden,
 	verkauf,
+	defaultStandId,
 	trigger,
 }: VerkaufDialogProps) {
 	const [schritt, setSchritt] = useState<Schritt>("verkauf");
@@ -170,12 +173,18 @@ export function VerkaufDialog({
 						}
 					/>
 				) : (
+					// Key nach Verkauf-Kontext: Wechselt bearbeitung im Lauf (z. B.
+					// Zurück nach dem Speichern, dann Dialog schließen), remountet
+					// das Formular statt unkontrollierte defaultValue-Requisiten
+					// (Stand-Select, Positionen) an einer Live-Instanz zu ändern.
 					<VerkaufForm
+						key={bearbeitung?.id ?? "neu"}
 						saisonId={saisonId}
 						staende={staende}
 						produkte={produkte}
 						preise={preise}
 						verkauf={bearbeitung}
+						defaultStandId={defaultStandId}
 						onSuccess={verkaufGespeichert}
 					/>
 				)
