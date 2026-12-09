@@ -47,7 +47,7 @@ function UserIdentity({ user }: NavUserProps) {
 
 export function NavUser({ user }: NavUserProps) {
 	const router = useRouter();
-	const { isMobile } = useSidebar();
+	const { isMobile, setOpenMobile } = useSidebar();
 
 	const signOut = async () => {
 		const supabase = createClient();
@@ -81,7 +81,12 @@ export function NavUser({ user }: NavUserProps) {
 						<div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
 							<UserIdentity user={user} />
 						</div>
-						<DropdownMenuItem render={<Link href="/protected/profile" />}>
+						<DropdownMenuItem
+							render={<Link href="/protected/profile" />}
+							onClick={() => {
+								if (isMobile) setOpenMobile(false);
+							}}
+						>
 							<UserRound />
 							Mein Profil
 						</DropdownMenuItem>

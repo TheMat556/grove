@@ -20,6 +20,7 @@ import {
 	SidebarMenu,
 	SidebarMenuButton,
 	SidebarMenuItem,
+	useSidebar,
 } from "@/components/ui/sidebar";
 
 export type NavItem = {
@@ -55,6 +56,12 @@ const items: NavItem[] = [
 
 export function NavMain() {
 	const pathname = usePathname();
+	const { isMobile, setOpenMobile } = useSidebar();
+
+	// Mobil schließt das Sheet nach der Navigation; Desktop lässt die Sidebar offen.
+	function schliesseMobil() {
+		if (isMobile) setOpenMobile(false);
+	}
 
 	return (
 		<SidebarGroup>
@@ -65,6 +72,7 @@ export function NavMain() {
 							tooltip={item.title}
 							isActive={isActive(pathname, item.url)}
 							className="font-semibold text-muted-foreground data-active:font-semibold"
+							onClick={schliesseMobil}
 							render={<Link href={item.url} />}
 						>
 							<item.icon />
