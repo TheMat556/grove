@@ -1,9 +1,9 @@
 import { Plus } from "lucide-react";
 import { Suspense } from "react";
 import { LadeSpinner } from "@/components/lade-spinner";
-import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
 import type { SuchParams } from "@/lib/filter";
+import { FilterLeiste } from "../_crud/filter-leiste";
 import { NurBearbeiter } from "../_crud/nur-bearbeiter";
 import { SeitenKopf } from "../_crud/seiten-kopf";
 import { ProfilDialog } from "./profil-dialog";
@@ -19,30 +19,33 @@ export default function ProfilePage({
 			<SeitenKopf
 				titel="Profile"
 				beschreibung="Konten anlegen; Name, Telefon und Aktiv-Status hier pflegen."
-			>
-				<Suspense fallback={<ListenFilterSkeleton />}>
-					<ProfileFilter searchParams={searchParams} />
-				</Suspense>
-				<NurBearbeiter>
-					<ProfilDialog
-						mode="create"
-						trigger={
-							<Button
-								size="lg"
-								aria-label="Profil anlegen"
-								className="shrink-0"
-							>
-								<Plus />
-								<span className="hidden sm:inline">Profil anlegen</span>
-							</Button>
-						}
-					/>
-				</NurBearbeiter>
-			</SeitenKopf>
+				aktion={
+					<NurBearbeiter>
+						<ProfilDialog
+							mode="create"
+							trigger={
+								<Button
+									size="lg"
+									aria-label="Profil anlegen"
+									className="shrink-0"
+								>
+									<Plus />
+									<span className="hidden sm:inline">Profil anlegen</span>
+								</Button>
+							}
+						/>
+					</NurBearbeiter>
+				}
+			/>
 
-			<Suspense fallback={<LadeSpinner />}>
-				<ProfileList searchParams={searchParams} />
-			</Suspense>
+			<div className="flex flex-col gap-3">
+				<FilterLeiste>
+					<ProfileFilter searchParams={searchParams} />
+				</FilterLeiste>
+				<Suspense fallback={<LadeSpinner />}>
+					<ProfileList searchParams={searchParams} />
+				</Suspense>
+			</div>
 		</div>
 	);
 }

@@ -1,7 +1,6 @@
 import { Plus } from "lucide-react";
 import { Suspense } from "react";
 import { LadeSpinner } from "@/components/lade-spinner";
-import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
 import { getKunden } from "@/lib/data/kunde";
 import { darfBearbeiten } from "@/lib/data/session";
@@ -97,12 +96,10 @@ async function ReservierungenInhalt({
 			}
 			filter={
 				selectedId ? (
-					<Suspense fallback={<ListenFilterSkeleton />}>
-						<ReservierungenFilter
-							saisonId={selectedId}
-							searchParams={searchParams}
-						/>
-					</Suspense>
+					<ReservierungenFilter
+						saisonId={selectedId}
+						searchParams={searchParams}
+					/>
 				) : undefined
 			}
 			aktion={

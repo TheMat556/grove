@@ -49,8 +49,9 @@ export type ListenFilterProps = {
 };
 
 /**
- * Suchfeld + Filter-Dropdown für Listen-Seiten. Schreibt Suche und Filter in
- * die URL, damit der Server filtern kann und der Zustand teilbar bleibt.
+ * Suchfeld + Filter-Dropdown für Listen-Seiten. Steht rechtsbündig über der
+ * Tabelle und schreibt Suche und Filter in die URL, damit der Server filtern
+ * kann und der Zustand teilbar bleibt.
  */
 export function ListenFilter({
 	q,
@@ -155,13 +156,25 @@ export function ListenFilter({
 	return (
 		<div
 			className={cn(
-				"flex min-w-0 flex-1 flex-wrap items-center gap-2",
+				"flex w-full min-w-0 flex-wrap items-center justify-end gap-2",
 				className,
 			)}
 		>
+			<span
+				aria-live="polite"
+				className={cn(
+					"mr-auto text-sm whitespace-nowrap text-muted-foreground",
+					pending && "opacity-60",
+				)}
+			>
+				{gefiltert
+					? `${treffer} von ${gesamt}`
+					: `${gesamt} ${gesamt === 1 ? "Eintrag" : "Einträge"}`}
+			</span>
+
 			<form
 				aria-label="Suchen"
-				className="relative min-w-0 flex-1 sm:w-64"
+				className="relative w-full min-w-0 sm:w-64"
 				onSubmit={(event) => {
 					event.preventDefault();
 					clearTimeout(timer.current);
@@ -237,18 +250,6 @@ export function ListenFilter({
 					</DropdownMenuContent>
 				</DropdownMenu>
 			)}
-
-			<span
-				aria-live="polite"
-				className={cn(
-					"hidden text-sm whitespace-nowrap text-muted-foreground sm:inline",
-					pending && "opacity-60",
-				)}
-			>
-				{gefiltert
-					? `${treffer} von ${gesamt}`
-					: `${gesamt} ${gesamt === 1 ? "Eintrag" : "Einträge"}`}
-			</span>
 		</div>
 	);
 }

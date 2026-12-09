@@ -1,9 +1,9 @@
 import { Plus } from "lucide-react";
 import { Suspense } from "react";
 import { LadeSpinner } from "@/components/lade-spinner";
-import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
 import type { SuchParams } from "@/lib/filter";
+import { FilterLeiste } from "../_crud/filter-leiste";
 import { NurBearbeiter } from "../_crud/nur-bearbeiter";
 import { SeitenKopf } from "../_crud/seiten-kopf";
 import { SaisonDialog } from "./saison-dialog";
@@ -19,30 +19,33 @@ export default function SaisonsPage({
 			<SeitenKopf
 				titel="Saisons"
 				beschreibung="Saisons anlegen und bearbeiten. Aktiv ist die Saison, in deren Zeitraum heute liegt."
-			>
-				<Suspense fallback={<ListenFilterSkeleton />}>
-					<SaisonsFilter searchParams={searchParams} />
-				</Suspense>
-				<NurBearbeiter>
-					<SaisonDialog
-						mode="create"
-						trigger={
-							<Button
-								size="lg"
-								aria-label="Saison anlegen"
-								className="shrink-0"
-							>
-								<Plus />
-								<span className="hidden sm:inline">Saison anlegen</span>
-							</Button>
-						}
-					/>
-				</NurBearbeiter>
-			</SeitenKopf>
+				aktion={
+					<NurBearbeiter>
+						<SaisonDialog
+							mode="create"
+							trigger={
+								<Button
+									size="lg"
+									aria-label="Saison anlegen"
+									className="shrink-0"
+								>
+									<Plus />
+									<span className="hidden sm:inline">Saison anlegen</span>
+								</Button>
+							}
+						/>
+					</NurBearbeiter>
+				}
+			/>
 
-			<Suspense fallback={<LadeSpinner />}>
-				<SaisonsList searchParams={searchParams} />
-			</Suspense>
+			<div className="flex flex-col gap-3">
+				<FilterLeiste>
+					<SaisonsFilter searchParams={searchParams} />
+				</FilterLeiste>
+				<Suspense fallback={<LadeSpinner />}>
+					<SaisonsList searchParams={searchParams} />
+				</Suspense>
+			</div>
 		</div>
 	);
 }
