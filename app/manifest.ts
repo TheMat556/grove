@@ -6,7 +6,6 @@ export default function manifest(): MetadataRoute.Manifest {
 		short_name: "Grove",
 		description: "Verwaltung von saisonalen Baumverkäufen",
 		start_url: "/protected",
-		scope: "/",
 		display: "standalone",
 		lang: "de",
 		background_color: "#ffffff",
