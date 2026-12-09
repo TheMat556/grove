@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import { type ReactElement, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -91,9 +91,34 @@ export function VerkaufDialog({
 		</ol>
 	);
 
+	// Zurück spiegelt den Schließen-Button: gleiche Größe, gleicher Abstand,
+	// oben links statt oben rechts. Der Stepper rückt darunter, damit sich beide
+	// nicht überlagern. Im ersten Schritt gibt es nichts zurückzusetzen.
+	const kopfzeile = (
+		<>
+			{imReservierungsschritt && (
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon-sm"
+					className="absolute top-2 left-2"
+					aria-label="Zurück zum Verkauf"
+					title="Zurück zum Verkauf"
+					onClick={zurueckZumVerkauf}
+				>
+					<ArrowLeft aria-hidden />
+				</Button>
+			)}
+			{/* Mehr Abstand unter dem Zurück-Button (28px Höhe + 8px Rand oben). */}
+			<div className={imReservierungsschritt ? "mt-8" : undefined}>
+				{stepper}
+			</div>
+		</>
+	);
+
 	return (
 		<CrudDialog
-			aboveTitle={stepper}
+			aboveTitle={kopfzeile}
 			autoOpenNeu={!verkauf}
 			className="sm:max-w-xl"
 			trigger={trigger}
@@ -133,26 +158,15 @@ export function VerkaufDialog({
 						reservierung={reservierung ?? undefined}
 						onSuccess={close}
 						additionalActions={
-							<>
-								<Button
-									type="button"
-									variant="outline"
-									className="mr-auto"
-									onClick={zurueckZumVerkauf}
-								>
-									<ArrowLeft />
-									Zurück zum Verkauf
-								</Button>
-								<Button
-									type="button"
-									variant="outline"
-									// Verkauf ohne Reservierung abschließen ist vorerst nicht vorgesehen.
-									disabled={!reservierung}
-									onClick={close}
-								>
-									{reservierung ? "Schließen" : "Ohne Reservierung"}
-								</Button>
-							</>
+							<Button
+								type="button"
+								variant="outline"
+								className="w-full sm:w-52"
+								onClick={close}
+							>
+								<Check aria-hidden />
+								{reservierung ? "Schließen" : "Ohne Reservierung"}
+							</Button>
 						}
 					/>
 				) : (

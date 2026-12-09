@@ -1,6 +1,7 @@
 import { Pencil } from "lucide-react";
 import { ListeLeer } from "@/components/liste-leer";
 import { ListenFilter } from "@/components/listen-filter";
+import { TabellenFuss } from "@/components/tabellen-fuss";
 import { Button } from "@/components/ui/button";
 import {
 	Table,
@@ -18,6 +19,7 @@ import {
 	filterOptionen,
 	leseSuchZustand,
 	type SuchParams,
+	schneideSeite,
 } from "@/lib/filter";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
 import { deleteProduktAction } from "./actions";
@@ -79,7 +81,8 @@ export async function ProdukteList({
 }: {
 	searchParams: Promise<SuchParams>;
 }) {
-	const { produkte, q, aktiv } = await ladeProdukte(searchParams);
+	const { produkte, q, aktiv, seite, proSeite } =
+		await ladeProdukte(searchParams);
 
 	if (produkte.length === 0) {
 		return (
@@ -98,6 +101,8 @@ export async function ProdukteList({
 		);
 	}
 
+	const ausschnitt = schneideSeite(treffer, { seite, proSeite });
+
 	return (
 		<div className="rounded-xl border">
 			<Table>
@@ -112,7 +117,7 @@ export async function ProdukteList({
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{treffer.map((produkt) => (
+					{ausschnitt.zeilen.map((produkt) => (
 						<TableRow key={produkt.id}>
 							<TableCell className="font-medium">
 								{produkt.bezeichnung}
@@ -149,6 +154,7 @@ export async function ProdukteList({
 					))}
 				</TableBody>
 			</Table>
+			<TabellenFuss ausschnitt={ausschnitt} />
 		</div>
 	);
 }

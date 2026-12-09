@@ -1,9 +1,7 @@
 import { Plus } from "lucide-react";
-import { Suspense } from "react";
-import { LadeSpinner } from "@/components/lade-spinner";
-import { ListenFilterSkeleton } from "@/components/listen-filter-skeleton";
 import { Button } from "@/components/ui/button";
 import type { SuchParams } from "@/lib/filter";
+import { ListenBereich } from "../_crud/listen-bereich";
 import { NurBearbeiter } from "../_crud/nur-bearbeiter";
 import { SeitenKopf } from "../_crud/seiten-kopf";
 import { StaendeFilter, StaendeList } from "./staende-list";
@@ -19,26 +17,28 @@ export default function StaendePage({
 			<SeitenKopf
 				titel="Stände"
 				beschreibung="Stände mit ihrem Standort anlegen und bearbeiten."
-			>
-				<Suspense fallback={<ListenFilterSkeleton />}>
-					<StaendeFilter searchParams={searchParams} />
-				</Suspense>
-				<NurBearbeiter>
-					<StandDialog
-						mode="create"
-						trigger={
-							<Button size="lg" aria-label="Stand anlegen" className="shrink-0">
-								<Plus />
-								<span className="hidden sm:inline">Stand anlegen</span>
-							</Button>
-						}
-					/>
-				</NurBearbeiter>
-			</SeitenKopf>
+				aktion={
+					<NurBearbeiter>
+						<StandDialog
+							mode="create"
+							trigger={
+								<Button
+									size="lg"
+									aria-label="Stand anlegen"
+									className="shrink-0"
+								>
+									<Plus />
+									<span className="hidden sm:inline">Stand anlegen</span>
+								</Button>
+							}
+						/>
+					</NurBearbeiter>
+				}
+			/>
 
-			<Suspense fallback={<LadeSpinner />}>
+			<ListenBereich filter={<StaendeFilter searchParams={searchParams} />}>
 				<StaendeList searchParams={searchParams} />
-			</Suspense>
+			</ListenBereich>
 		</div>
 	);
 }

@@ -1,6 +1,7 @@
 import { Pencil } from "lucide-react";
 import { ListeLeer } from "@/components/liste-leer";
 import { ListenFilter } from "@/components/listen-filter";
+import { TabellenFuss } from "@/components/tabellen-fuss";
 import { Button } from "@/components/ui/button";
 import {
 	Table,
@@ -19,6 +20,7 @@ import {
 	filterOptionen,
 	leseSuchZustand,
 	type SuchParams,
+	schneideSeite,
 } from "@/lib/filter";
 import { ROLLE_LABELS, rolleLabel } from "@/lib/schemas/profil";
 import { ProfilDialog } from "./profil-dialog";
@@ -106,7 +108,8 @@ export async function ProfileList({
 }: {
 	searchParams: Promise<SuchParams>;
 }) {
-	const { profile, q, aktiv } = await ladeProfile(searchParams);
+	const { profile, q, aktiv, seite, proSeite } =
+		await ladeProfile(searchParams);
 
 	if (profile.length === 0) {
 		return (
@@ -129,6 +132,8 @@ export async function ProfileList({
 		return <ListeLeer>Keine Profile für Suche oder Filter gefunden.</ListeLeer>;
 	}
 
+	const ausschnitt = schneideSeite(treffer, { seite, proSeite });
+
 	return (
 		<div className="rounded-xl border">
 			<Table>
@@ -144,7 +149,7 @@ export async function ProfileList({
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{treffer.map((profil) => (
+					{ausschnitt.zeilen.map((profil) => (
 						<TableRow key={profil.id}>
 							<TableCell className="font-medium">{profil.name}</TableCell>
 							<TableCell>{rolleLabel(profilRolle(profil))}</TableCell>
@@ -174,6 +179,7 @@ export async function ProfileList({
 					))}
 				</TableBody>
 			</Table>
+			<TabellenFuss ausschnitt={ausschnitt} />
 		</div>
 	);
 }

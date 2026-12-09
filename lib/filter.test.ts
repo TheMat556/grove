@@ -10,6 +10,7 @@ import {
 	paramWerte,
 	restlicheParams,
 	schalteFilter,
+	schneideSeite,
 } from "./filter";
 
 const zeilen = [
@@ -66,8 +67,19 @@ describe("leseSuchZustand", () => {
 		).toEqual({
 			q: "tanne",
 			aktiv: { typ: ["Baum"] },
+			seite: 1,
+			proSeite: 10,
 			weitere: { ort: "Wien" },
 		});
+	});
+
+	it("liest Seitennummer und Seitengröße, ungültige Werte fallen auf den Standard", () => {
+		expect(
+			leseSuchZustand({ seite: "3", "pro-seite": "25" }, []),
+		).toMatchObject({ seite: 3, proSeite: 25 });
+		expect(leseSuchZustand({ seite: "0", "pro-seite": "7" }, [])).toMatchObject(
+			{ seite: 1, proSeite: 10 },
+		);
 	});
 
 	it("blendet zusätzlich angegebene Parameter aus", () => {
@@ -80,6 +92,8 @@ describe("leseSuchZustand", () => {
 		).toEqual({
 			q: "tanne",
 			aktiv: { art: ["Baum"] },
+			seite: 1,
+			proSeite: 10,
 			weitere: { neu: "1" },
 		});
 	});
@@ -233,6 +247,36 @@ describe("schalteFilter", () => {
 		expect(schalteFilter({ ort: ["Wien"] }, "art", "Baum")).toEqual({
 			ort: ["Wien"],
 			art: ["Baum"],
+		});
+	});
+});
+
+describe("schneideSeite", () => {
+	const viele = Array.from({ length: 23 }, (_, index) => index);
+
+	it("schneidet die gewählte Seite aus und meldet die Seitenzahl", () => {
+		expect(schneideSeite(viele, { seite: 2, proSeite: 10 })).toEqual({
+			zeilen: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+			seite: 2,
+			seiten: 3,
+			proSeite: 10,
+			gesamt: 23,
+		});
+	});
+
+	it("klemmt eine zu große Seitennummer auf die letzte Seite", () => {
+		const teil = schneideSeite(viele, { seite: 9, proSeite: 10 });
+		expect(teil.seite).toBe(3);
+		expect(teil.zeilen).toEqual([20, 21, 22]);
+	});
+
+	it("liefert ohne Zeilen Seite 1 von 1", () => {
+		expect(schneideSeite([], { seite: 4, proSeite: 25 })).toEqual({
+			zeilen: [],
+			seite: 1,
+			seiten: 1,
+			proSeite: 25,
+			gesamt: 0,
 		});
 	});
 });

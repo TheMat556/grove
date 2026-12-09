@@ -114,7 +114,14 @@ describe("VerkaufDialog", () => {
 
 		// Stepper sitzt oberhalb von Titel/Beschreibung (erstes Element im Dialog).
 		const dialogInhalt = document.querySelector('[data-slot="dialog-content"]');
-		expect(dialogInhalt?.firstElementChild?.tagName).toBe("OL");
+		expect(dialogInhalt?.firstElementChild?.tagName).toBe("DIV");
+		expect(
+			dialogInhalt?.firstElementChild?.querySelector("ol"),
+		).toBeInTheDocument();
+		// Im ersten Schritt gibt es nichts zurückzusetzen.
+		expect(
+			screen.queryByRole("button", { name: "Zurück zum Verkauf" }),
+		).not.toBeInTheDocument();
 		// Stepper: beide Schritte sichtbar, Schritt 1 aktiv.
 		expect(screen.getByText("Verkauf")).toBeInTheDocument();
 		expect(
@@ -141,6 +148,10 @@ describe("VerkaufDialog", () => {
 				.closest("li")
 				?.querySelector('[aria-current="step"]'),
 		).toHaveTextContent("2");
+		// Zurück steht jetzt oben bei der Schritt-Anzeige.
+		expect(
+			screen.getByRole("button", { name: "Zurück zum Verkauf" }),
+		).toBeInTheDocument();
 	});
 
 	it("kehrt über Zurück zum Verkauf zum gespeicherten Verkauf zurück", async () => {
@@ -155,23 +166,21 @@ describe("VerkaufDialog", () => {
 		});
 	});
 
-	it("zeigt nach dem Speichern den Reservierungsschritt", async () => {
+	it("schließt nach dem Speichern auch ohne Reservierung", async () => {
 		renderDialog();
 		await verkaufSpeichern();
 
 		// Stand kommt fest aus dem Verkauf, kein zweites Stand-Select.
 		expect(screen.queryByLabelText("Stand")).not.toBeInTheDocument();
-		// „Ohne Reservierung" ist vorerst deaktiviert; Schließen geht über X.
-		expect(
-			screen.getByRole("button", { name: "Ohne Reservierung" }),
-		).toBeDisabled();
 
-		fireEvent.click(screen.getByRole("button", { name: "Close" }));
+		// Der Verkauf ist bereits gespeichert; die Reservierung ist optional.
+		fireEvent.click(screen.getByRole("button", { name: "Ohne Reservierung" }));
 		await waitFor(() => {
 			expect(
 				screen.queryByRole("heading", { name: "Reservierung anlegen" }),
 			).not.toBeInTheDocument();
 		});
+		expect(createReservierungAction).not.toHaveBeenCalled();
 	});
 
 	it("verknüpft die Reservierung mit dem gespeicherten Verkauf", async () => {

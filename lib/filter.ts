@@ -13,6 +13,14 @@ export const SUCH_PARAM = "q";
 
 export type SuchParams = Record<string, ParamWert>;
 
+/** Query-Parameter der Seitennummer (1-basiert) und der Einträge pro Seite. */
+export const SEITE_PARAM = "seite";
+export const PRO_SEITE_PARAM = "pro-seite";
+
+/** Auswählbare Einträge pro Seite. */
+export const SEITENGROESSEN = [10, 25, 50, 100] as const;
+export const STANDARD_SEITENGROESSE: number = SEITENGROESSEN[0];
+
 export type FilterOption = {
 	value: string;
 	/** Anzeigetext, z. B. „Baum“ statt „baum“. */
@@ -45,9 +53,9 @@ export function paramWerte(wert: ParamWert): string[] {
 export type FilterEingabe = { q?: string; filter: Record<string, string[]> };
 
 /**
- * Suchbegriff (`q`), aktive Filterwerte und übrige Query-Parameter lesen.
- * `zusaetzlicheAusschluesse` enthält weitere Parameter, die nicht in `weitere`
- * gehören (z. B. die Fehlermeldung der Import-Seite).
+ * Suchbegriff (`q`), aktive Filterwerte, Seitennummer/-größe und übrige
+ * Query-Parameter lesen. `zusaetzlicheAusschluesse` enthält weitere Parameter,
+ * die nicht in `weitere` gehören (z. B. die Fehlermeldung der Import-Seite).
  */
 export function leseSuchZustand(
 	params: SuchParams,
@@ -59,11 +67,60 @@ export function leseSuchZustand(
 		aktiv: Object.fromEntries(
 			keys.map((key) => [key, paramWerte(params[key])]),
 		),
+		seite: positiveGanzzahl(paramWert(params[SEITE_PARAM]), 1),
+		proSeite: leseProSeite(paramWert(params[PRO_SEITE_PARAM])),
 		weitere: restlicheParams(params, [
 			SUCH_PARAM,
 			...keys,
 			...zusaetzlicheAusschluesse,
 		]),
+	};
+}
+
+/** Positive Ganzzahl aus einem Query-Parameter, sonst `standard`. */
+function positiveGanzzahl(wert: string | undefined, standard: number): number {
+	const zahl = Number(wert);
+	return Number.isInteger(zahl) && zahl > 0 ? zahl : standard;
+}
+
+/** Gültige Seitengröße aus einem Query-Parameter; unbekannte Werte = Standard. */
+function leseProSeite(wert: string | undefined): number {
+	const zahl = Number(wert);
+	return (SEITENGROESSEN as readonly number[]).includes(zahl)
+		? zahl
+		: STANDARD_SEITENGROESSE;
+}
+
+export type Seitenteil<T> = {
+	/** Zeilen der aktuellen Seite. */
+	zeilen: T[];
+	/** Geklemmte, 1-basierte Seitennummer. */
+	seite: number;
+	seiten: number;
+	proSeite: number;
+	gesamt: number;
+};
+
+/**
+ * Schneidet die aktuelle Seite aus den bereits gefilterten Zeilen. Eine zu
+ * große Seitennummer (etwa nach dem Filtern oder aus einem alten Link) fällt
+ * auf die letzte Seite zurück statt auf eine leere Tabelle.
+ */
+export function schneideSeite<T>(
+	zeilen: readonly T[],
+	{ seite, proSeite }: { seite: number; proSeite: number },
+): Seitenteil<T> {
+	const gesamt = zeilen.length;
+	const seiten = Math.max(1, Math.ceil(gesamt / proSeite));
+	const aktuelle = Math.min(Math.max(seite, 1), seiten);
+	const von = (aktuelle - 1) * proSeite;
+
+	return {
+		zeilen: zeilen.slice(von, von + proSeite),
+		seite: aktuelle,
+		seiten,
+		proSeite,
+		gesamt,
 	};
 }
 

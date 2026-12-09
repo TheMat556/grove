@@ -1,6 +1,7 @@
 import { Pencil } from "lucide-react";
 import { ListeLeer } from "@/components/liste-leer";
 import { ListenFilter } from "@/components/listen-filter";
+import { TabellenFuss } from "@/components/tabellen-fuss";
 import { Button } from "@/components/ui/button";
 import {
 	Table,
@@ -18,6 +19,7 @@ import {
 	filterOptionen,
 	leseSuchZustand,
 	type SuchParams,
+	schneideSeite,
 } from "@/lib/filter";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
 import { deleteStandAction } from "./actions";
@@ -88,7 +90,8 @@ export async function StaendeList({
 }: {
 	searchParams: Promise<SuchParams>;
 }) {
-	const { staende, q, aktiv } = await ladeStaende(searchParams);
+	const { staende, q, aktiv, seite, proSeite } =
+		await ladeStaende(searchParams);
 
 	if (staende.length === 0) {
 		return (
@@ -105,6 +108,8 @@ export async function StaendeList({
 		return <ListeLeer>Keine Stände für Suche oder Filter gefunden.</ListeLeer>;
 	}
 
+	const ausschnitt = schneideSeite(treffer, { seite, proSeite });
+
 	return (
 		<div className="rounded-xl border">
 			<Table>
@@ -120,7 +125,7 @@ export async function StaendeList({
 					</TableRow>
 				</TableHeader>
 				<TableBody>
-					{treffer.map((stand) => (
+					{ausschnitt.zeilen.map((stand) => (
 						<TableRow key={stand.id}>
 							<TableCell className="font-medium">{stand.bezeichnung}</TableCell>
 							<TableCell>{stand.standort?.plz ?? "–"}</TableCell>
@@ -154,6 +159,7 @@ export async function StaendeList({
 					))}
 				</TableBody>
 			</Table>
+			<TabellenFuss ausschnitt={ausschnitt} />
 		</div>
 	);
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { FilterLeiste } from "./filter-leiste";
 import { SeitenKopf } from "./seiten-kopf";
 
 type SaisonBereichProps = {
@@ -9,7 +10,7 @@ type SaisonBereichProps = {
 	bereit: boolean;
 	/** Hinweis, der bei !bereit statt der Liste steht. */
 	hinweis: string;
-	/** Suchfeld/Filter in der Kopfzeile (nur bei bereit gerendert). */
+	/** Suchfeld/Filter über der Liste (nur bei bereit gerendert). */
 	filter?: ReactNode;
 	/** Anlegen-Dialog in der Kopfzeile (nur bei bereit gerendert). */
 	aktion?: ReactNode;
@@ -17,8 +18,9 @@ type SaisonBereichProps = {
 };
 
 /**
- * Gemeinsames Seitengerüst der Saison-Ansichten: Kopfzeile mit Saisonname,
- * Anlegen-Aktion und Hinweis-Gate. Die Seite liefert nur Daten, Aktion und Liste.
+ * Gemeinsames Seitengerüst der Saison-Ansichten: Kopfzeile mit Saisonname und
+ * Anlegen-Aktion, darunter Hinweis-Gate, Filterleiste und Liste. Die Seite
+ * liefert nur Daten, Aktion und Liste.
  */
 export function SaisonBereich({
 	titel,
@@ -40,17 +42,14 @@ export function SaisonBereich({
 						{saisonName ? ` Ausgewählte Saison: ${saisonName}` : ""}
 					</>
 				}
-			>
-				{bereit && (filter || aktion) && (
-					<>
-						{filter}
-						{aktion}
-					</>
-				)}
-			</SeitenKopf>
+				aktion={bereit ? aktion : undefined}
+			/>
 
 			{bereit ? (
-				children
+				<div className="flex flex-col gap-3">
+					{filter ? <FilterLeiste>{filter}</FilterLeiste> : null}
+					{children}
+				</div>
 			) : (
 				<p className="text-sm text-muted-foreground">{hinweis}</p>
 			)}
