@@ -58,6 +58,10 @@ type PreisMetrik = {
 	beschreibung: (durchschnitt: number, verkaufstage: number) => string;
 	/** Nenner der Saison-Kennzahl: Ø-Umsatz ÷ Summe dieses Tagfeldes. */
 	nenner: "meter" | "baeume";
+	/** Zähler der Saison-Kennzahl: Umsatz des jeweiligen Nenners. */
+	zaehler: (tag: PreisProMeterTag) => number;
+	/** Zeigt nur Tage mit Messwert (Meter-Karte: ohne Meter kein Meterpreis). */
+	filter?: (tag: PreisProMeterTag) => boolean;
 	/** Spalte zwischen „Bäume“ und der Ø-Spalte; entfällt bei null. */
 	extraKopf: string | null;
 	extraWert: ((tag: PreisProMeterTag) => string) | null;
@@ -75,6 +79,8 @@ const METRIKEN: Record<Metrik, PreisMetrik> = {
 		beschreibung: (durchschnitt) =>
 			`Über die Saison: Ø ${euroFormat.format(durchschnitt)} pro Meter Baumhöhe.`,
 		nenner: "meter",
+		zaehler: (tag) => tag.preisProMeter * tag.meter,
+		filter: (tag) => tag.meter > 0,
 		extraKopf: "Meter",
 		extraWert: (tag) => meterFormat.format(tag.meter),
 		kopf: "Ø €/m",
@@ -87,6 +93,7 @@ const METRIKEN: Record<Metrik, PreisMetrik> = {
 		beschreibung: (durchschnitt, verkaufstage) =>
 			`Über die Saison: Ø ${euroFormat.format(durchschnitt)} pro Baum ${verkaufstageText(verkaufstage)}.`,
 		nenner: "baeume",
+		zaehler: (tag) => tag.umsatz,
 		extraKopf: null,
 		extraWert: null,
 		kopf: "Ø €/Baum",
@@ -114,12 +121,17 @@ function TagespreisCard({
 	const tage = grenze
 		? saisonTage.filter((tag) => tag.datum >= grenze)
 		: saisonTage;
+	// Die Meter-Karte zeigt nur Tage mit Meter; die Baum-Karte alle Verkaufstage.
+	const zeilen = config.filter ? tage.filter(config.filter) : tage;
 	const gesamtNenner = saisonTage.reduce(
 		(summe, tag) => summe + tag[config.nenner],
 		0,
 	);
-	const gesamtUmsatz = saisonTage.reduce((summe, tag) => summe + tag.umsatz, 0);
-	const durchschnitt = gesamtNenner > 0 ? gesamtUmsatz / gesamtNenner : 0;
+	const gesamtZaehler = saisonTage.reduce(
+		(summe, tag) => summe + config.zaehler(tag),
+		0,
+	);
+	const durchschnitt = gesamtNenner > 0 ? gesamtZaehler / gesamtNenner : 0;
 
 	return (
 		<Card>
@@ -157,7 +169,7 @@ function TagespreisCard({
 				</div>
 			</CardHeader>
 			<CardContent>
-				{tage.length === 0 ? (
+				{zeilen.length === 0 ? (
 					saisonTage.length === 0 ? null : (
 						<p className="text-sm text-muted-foreground">
 							Keine Baumverkäufe in diesem Zeitraum.
@@ -178,7 +190,7 @@ function TagespreisCard({
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{tage.map((tag) => (
+							{zeilen.map((tag) => (
 								<TableRow key={tag.datum}>
 									<TableCell className="whitespace-nowrap">
 										{formatIsoDatum(tag.datum)}

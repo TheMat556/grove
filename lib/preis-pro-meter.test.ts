@@ -65,6 +65,44 @@ describe("preisProMeterProTag", () => {
 		expect(tage[0].preisProBaum).toBeCloseTo(40 / 3);
 	});
 
+	it("zählt Bäume ohne Höhe für den Baumpreis, nicht für den Meterpreis", () => {
+		const tage = preisProMeterProTag([
+			{
+				verkauft_am: "2026-12-05T12:00:00Z",
+				positionen: [baum(2, 1, 50), baum(0, 1, 40)],
+			},
+		]);
+
+		expect(tage).toHaveLength(1);
+		expect(tage[0].baeume).toBe(2);
+		expect(tage[0].meter).toBe(2);
+		expect(tage[0].umsatz).toBe(90);
+		// Meterpreis nur aus dem Baum mit Höhe: 50 € ÷ 2 m.
+		expect(tage[0].preisProMeter).toBe(25);
+		// Baumpreis aus beiden Bäumen: (50 € + 40 €) ÷ 2.
+		expect(tage[0].preisProBaum).toBe(45);
+	});
+
+	it("liefert auch für Tage mit ausschließlich höhenlosen Bäumen einen Baumpreis", () => {
+		const tage = preisProMeterProTag([
+			{
+				verkauft_am: "2026-12-05T12:00:00Z",
+				positionen: [baum(0, 3, 30)],
+			},
+		]);
+
+		expect(tage).toEqual([
+			{
+				datum: "2026-12-05",
+				baeume: 3,
+				meter: 0,
+				umsatz: 90,
+				preisProMeter: 0,
+				preisProBaum: 30,
+			},
+		]);
+	});
+
 	it("summiert mehrere Verkäufe desselben Tages", () => {
 		const tage = preisProMeterProTag([
 			{ verkauft_am: "2026-12-05T09:00:00Z", positionen: [baum(2, 1, 50)] },
