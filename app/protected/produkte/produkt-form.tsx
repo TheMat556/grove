@@ -124,7 +124,7 @@ export function ProduktForm({ mode, produkt, onSuccess }: ProduktFormProps) {
 				</Alert>
 			)}
 
-			<Button type="submit" disabled={isPending} className="self-start">
+			<Button type="submit" full="start" disabled={isPending}>
 				{isPending
 					? "Speichern…"
 					: mode === "create"

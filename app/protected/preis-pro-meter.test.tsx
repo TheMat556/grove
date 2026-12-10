@@ -7,7 +7,7 @@ vi.mock("@/components/ui/select", async () =>
 	(await import("@/test/select-mock")).mockSelect(),
 );
 
-import { PreisProMeterCard } from "./preis-pro-meter";
+import { PreisProMeterCard } from "./preis-karten";
 
 const heute = toIsoDate(new Date());
 const vorZehnTagen = toIsoDate(new Date(Date.now() - 10 * 86_400_000));

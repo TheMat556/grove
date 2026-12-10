@@ -27,6 +27,7 @@ import {
 } from "@/lib/filter";
 import { formatIsoDatum } from "@/lib/saison";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
+import { nurAbSm, ZeilenDetails } from "../_crud/zeilen-details";
 import {
 	euroFormat,
 	RESERVIERUNGS_STATUS_LABELS,
@@ -177,12 +178,12 @@ export async function ReservierungenList({
 				<TableHeader>
 					<TableRow>
 						<TableHead>Datum</TableHead>
-						<TableHead>Kunde</TableHead>
-						<TableHead>Stand</TableHead>
-						<TableHead>Versand</TableHead>
-						<TableHead className="text-right">Anzahlung</TableHead>
-						<TableHead>Anmerkung</TableHead>
-						<TableHead>Status</TableHead>
+						<TableHead className={nurAbSm}>Kunde</TableHead>
+						<TableHead className={nurAbSm}>Stand</TableHead>
+						<TableHead className={nurAbSm}>Versand</TableHead>
+						<TableHead className={`${nurAbSm} text-right`}>Anzahlung</TableHead>
+						<TableHead className={nurAbSm}>Anmerkung</TableHead>
+						<TableHead className={nurAbSm}>Status</TableHead>
 						<TableHead className="text-right">Aktion</TableHead>
 					</TableRow>
 				</TableHeader>
@@ -191,25 +192,52 @@ export async function ReservierungenList({
 						<TableRow key={reservierung.id}>
 							<TableCell className="whitespace-nowrap">
 								{formatIsoDatum(reservierung.geplantes_datum)}
+								<ZeilenDetails
+									items={[
+										<span key="kunde" className="font-medium text-foreground">
+											{reservierung.kunde?.name ?? "–"}
+										</span>,
+										<span key="stand">
+											{reservierung.stand?.bezeichnung ?? "–"}
+										</span>,
+										<span key="versand">
+											{versandLabel(reservierung.versandart)}
+										</span>,
+										<StatusBadge key="status" status={reservierung.status} />,
+										reservierung.anzahlungsbetrag === null ? null : (
+											<span key="anzahlung">
+												Anzahlung{" "}
+												{euroFormat.format(reservierung.anzahlungsbetrag)}
+											</span>
+										),
+										reservierung.anmerkung ? (
+											<span key="anmerkung">{reservierung.anmerkung}</span>
+										) : null,
+									]}
+								/>
 							</TableCell>
-							<TableCell className="font-medium">
+							<TableCell className={`${nurAbSm} font-medium`}>
 								{reservierung.kunde?.name ?? "–"}
 							</TableCell>
-							<TableCell>{reservierung.stand?.bezeichnung ?? "–"}</TableCell>
-							<TableCell>{versandLabel(reservierung.versandart)}</TableCell>
-							<TableCell className="text-right whitespace-nowrap">
+							<TableCell className={nurAbSm}>
+								{reservierung.stand?.bezeichnung ?? "–"}
+							</TableCell>
+							<TableCell className={nurAbSm}>
+								{versandLabel(reservierung.versandart)}
+							</TableCell>
+							<TableCell className={`${nurAbSm} text-right whitespace-nowrap`}>
 								{reservierung.anzahlungsbetrag === null
 									? "–"
 									: euroFormat.format(reservierung.anzahlungsbetrag)}
 							</TableCell>
-							<TableCell className="max-w-40 truncate">
+							<TableCell className={`${nurAbSm} max-w-40 truncate`}>
 								{reservierung.anmerkung || "–"}
 							</TableCell>
-							<TableCell>
+							<TableCell className={nurAbSm}>
 								<StatusBadge status={reservierung.status} />
 							</TableCell>
 							<TableCell>
-								<div className="flex justify-end gap-2">
+								<div className="flex flex-col items-end gap-1 sm:flex-row sm:justify-end sm:gap-2">
 									{kannBearbeiten && (
 										<ReservierungStatusToggle
 											id={reservierung.id}

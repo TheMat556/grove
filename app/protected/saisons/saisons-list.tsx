@@ -23,6 +23,7 @@ import {
 	schneideSeite,
 } from "@/lib/filter";
 import { formatIsoDatum, istAktiv } from "@/lib/saison";
+import { nurAbSm, ZeilenDetails } from "../_crud/zeilen-details";
 import { SaisonDialog } from "./saison-dialog";
 
 const SAISONS_FILTER_KEYS = ["status"] as const;
@@ -112,9 +113,9 @@ export async function SaisonsList({
 				<TableHeader>
 					<TableRow>
 						<TableHead>Name</TableHead>
-						<TableHead>Start</TableHead>
-						<TableHead>Ende</TableHead>
-						<TableHead>Aktiv</TableHead>
+						<TableHead className={nurAbSm}>Start</TableHead>
+						<TableHead className={nurAbSm}>Ende</TableHead>
+						<TableHead className={nurAbSm}>Aktiv</TableHead>
 						{kannBearbeiten && (
 							<TableHead className="text-right">Aktion</TableHead>
 						)}
@@ -123,10 +124,27 @@ export async function SaisonsList({
 				<TableBody>
 					{ausschnitt.zeilen.map((saison) => (
 						<TableRow key={saison.id}>
-							<TableCell className="font-medium">{saison.name}</TableCell>
-							<TableCell>{formatIsoDatum(saison.start_datum)}</TableCell>
-							<TableCell>{formatIsoDatum(saison.end_datum)}</TableCell>
-							<TableCell>
+							<TableCell className="font-medium">
+								{saison.name}
+								<ZeilenDetails
+									items={[
+										<span key="zeitraum">
+											{formatIsoDatum(saison.start_datum)} –{" "}
+											{formatIsoDatum(saison.end_datum)}
+										</span>,
+										saisonStatus(saison) === "aktiv" ? (
+											<span key="aktiv">Aktiv</span>
+										) : null,
+									]}
+								/>
+							</TableCell>
+							<TableCell className={nurAbSm}>
+								{formatIsoDatum(saison.start_datum)}
+							</TableCell>
+							<TableCell className={nurAbSm}>
+								{formatIsoDatum(saison.end_datum)}
+							</TableCell>
+							<TableCell className={nurAbSm}>
 								{saisonStatus(saison) === "aktiv" ? (
 									<Badge>Aktiv</Badge>
 								) : (

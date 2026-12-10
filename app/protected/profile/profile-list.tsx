@@ -23,6 +23,7 @@ import {
 	schneideSeite,
 } from "@/lib/filter";
 import { ROLLE_LABELS, rolleLabel } from "@/lib/schemas/profil";
+import { nurAbSm, ZeilenDetails } from "../_crud/zeilen-details";
 import { ProfilDialog } from "./profil-dialog";
 
 const PROFILE_FILTER_KEYS = ["rolle", "status"] as const;
@@ -140,9 +141,9 @@ export async function ProfileList({
 				<TableHeader>
 					<TableRow>
 						<TableHead>Name</TableHead>
-						<TableHead>Rolle</TableHead>
-						<TableHead>Telefon</TableHead>
-						<TableHead>Status</TableHead>
+						<TableHead className={nurAbSm}>Rolle</TableHead>
+						<TableHead className={nurAbSm}>Telefon</TableHead>
+						<TableHead className={nurAbSm}>Status</TableHead>
 						{kannBearbeiten && (
 							<TableHead className="text-right">Aktion</TableHead>
 						)}
@@ -151,10 +152,27 @@ export async function ProfileList({
 				<TableBody>
 					{ausschnitt.zeilen.map((profil) => (
 						<TableRow key={profil.id}>
-							<TableCell className="font-medium">{profil.name}</TableCell>
-							<TableCell>{rolleLabel(profilRolle(profil))}</TableCell>
-							<TableCell>{profil.telefon ?? "–"}</TableCell>
-							<TableCell>{STATUS_LABELS[profilStatus(profil)]}</TableCell>
+							<TableCell className="font-medium">
+								{profil.name}
+								<ZeilenDetails
+									items={[
+										<span key="rolle">{rolleLabel(profilRolle(profil))}</span>,
+										profil.telefon ? (
+											<span key="telefon">{profil.telefon}</span>
+										) : null,
+										<span key="status">
+											{STATUS_LABELS[profilStatus(profil)]}
+										</span>,
+									]}
+								/>
+							</TableCell>
+							<TableCell className={nurAbSm}>
+								{rolleLabel(profilRolle(profil))}
+							</TableCell>
+							<TableCell className={nurAbSm}>{profil.telefon ?? "–"}</TableCell>
+							<TableCell className={nurAbSm}>
+								{STATUS_LABELS[profilStatus(profil)]}
+							</TableCell>
 							{kannBearbeiten && (
 								<TableCell>
 									<div className="flex justify-end gap-2">

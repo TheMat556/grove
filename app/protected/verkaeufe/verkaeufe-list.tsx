@@ -28,6 +28,7 @@ import {
 } from "@/lib/filter";
 import { formatIsoDatum } from "@/lib/saison";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
+import { nurAbSm, ZeilenDetails } from "../_crud/zeilen-details";
 import { ReservierungStatusToggle } from "../reservierungen/status-toggle";
 import { deleteVerkaufAction } from "./actions";
 import {
@@ -195,8 +196,8 @@ export async function VerkaeufeList({
 				<TableHeader>
 					<TableRow>
 						<TableHead>Datum</TableHead>
-						<TableHead>Stand</TableHead>
-						<TableHead>Artikel</TableHead>
+						<TableHead className={nurAbSm}>Stand</TableHead>
+						<TableHead className={nurAbSm}>Artikel</TableHead>
 						<TableHead className="text-right">Preis</TableHead>
 						<TableHead className="text-right">Aktion</TableHead>
 					</TableRow>
@@ -239,16 +240,28 @@ export async function VerkaeufeList({
 								>
 									<TableCell className="whitespace-nowrap">
 										{datumFormat.format(new Date(verkauf.verkauft_am))}
+										<ZeilenDetails
+											items={[
+												<span key="stand">
+													{verkauf.stand?.bezeichnung ?? "–"}
+												</span>,
+												<span key="artikel">
+													{artikelText(verkauf.positionen)}
+												</span>,
+											]}
+										/>
 									</TableCell>
-									<TableCell>{verkauf.stand?.bezeichnung ?? "–"}</TableCell>
-									<TableCell className="max-w-64 truncate">
+									<TableCell className={nurAbSm}>
+										{verkauf.stand?.bezeichnung ?? "–"}
+									</TableCell>
+									<TableCell className={`${nurAbSm} max-w-64 truncate`}>
 										{artikelText(verkauf.positionen)}
 									</TableCell>
 									<TableCell className="text-right whitespace-nowrap">
 										{euroFormat.format(verkauf.preis_gesamt)}
 									</TableCell>
 									<TableCell>
-										<div className="flex justify-end gap-2">
+										<div className="flex flex-col items-end gap-1 sm:flex-row sm:gap-2">
 											<VerkaufUebersichtDialog
 												verkauf={verkauf}
 												trigger={

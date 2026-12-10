@@ -22,6 +22,7 @@ import {
 	schneideSeite,
 } from "@/lib/filter";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
+import { nurAbSm, ZeilenDetails } from "../_crud/zeilen-details";
 import { deleteProduktAction } from "./actions";
 import { ProduktDialog } from "./produkt-dialog";
 
@@ -109,8 +110,8 @@ export async function ProdukteList({
 				<TableHeader>
 					<TableRow>
 						<TableHead>Bezeichnung</TableHead>
-						<TableHead>Art</TableHead>
-						<TableHead>Größe</TableHead>
+						<TableHead className={nurAbSm}>Art</TableHead>
+						<TableHead className={nurAbSm}>Größe</TableHead>
 						{kannBearbeiten && (
 							<TableHead className="text-right">Aktion</TableHead>
 						)}
@@ -121,9 +122,17 @@ export async function ProdukteList({
 						<TableRow key={produkt.id}>
 							<TableCell className="font-medium">
 								{produkt.bezeichnung}
+								<ZeilenDetails
+									items={[
+										<span key="art">{produkt.art}</span>,
+										<span key="groesse">
+											{produkt.von_cm}–{produkt.bis_cm} cm
+										</span>,
+									]}
+								/>
 							</TableCell>
-							<TableCell>{produkt.art}</TableCell>
-							<TableCell>
+							<TableCell className={nurAbSm}>{produkt.art}</TableCell>
+							<TableCell className={nurAbSm}>
 								{produkt.von_cm}–{produkt.bis_cm} cm
 							</TableCell>
 							{kannBearbeiten && (

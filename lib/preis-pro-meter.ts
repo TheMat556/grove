@@ -19,22 +19,30 @@ export type PreisProMeterTag = {
 	baeume: number;
 	meter: number;
 	umsatz: number;
-	/** Gewichteter Durchschnitt: Tagesumsatz ÷ Tagesmeter. */
+	/** Gewichteter Durchschnitt: Umsatz der Bäume mit Höhe ÷ Tagesmeter. */
 	preisProMeter: number;
+	/**
+	 * Durchschnittlicher Verkaufspreis je Baum am Tag (Tagesumsatz ÷ verkaufte
+	 * Bäume). Bäume ohne Höhenangabe zählen mit. Beispiel: an einem Tag wurden
+	 * für 10 €, 20 € und 30 € Bäume verkauft – der Ø-Preis je Baum ist 20 €.
+	 */
+	preisProBaum: number;
 };
 
 /**
- * Durchschnittlicher Verkaufspreis je Meter Baumhöhe pro Verkaufstag.
- * Nur Baum-Positionen zählen (Kreuze haben keinen Meterpreis), Tage ohne
- * verkaufte Bäume entfallen. Sortierung: neueste zuerst. Die Zeitraum-Auswahl
- * der Karte filtert das fertige Tages-Ergebnis.
+ * Tagesauswertung der Baumverkäufe: Umsatz, Meter und Ø-Preise je Tag. Nur
+ * Baum-Positionen zählen (Kreuze haben keinen Meterpreis), Tage ohne verkaufte
+ * Bäume entfallen. Bäume ohne Höhenangabe fließen in den Ø-Preis je Baum, aber
+ * nicht in Meter und Meterpreis ein. Sortierung: neueste zuerst. Grundlage für
+ * die Karten „Ø Preis pro Meter" und „Ø Preis pro Baum"; deren Zeitraum-Auswahl
+ * filtert das fertige Tages-Ergebnis.
  */
 export function preisProMeterProTag(
 	verkaeufe: PreisProMeterVerkauf[],
 ): PreisProMeterTag[] {
 	const tage = new Map<
 		string,
-		{ baeume: number; meter: number; umsatz: number }
+		{ baeume: number; meter: number; umsatz: number; meterUmsatz: number }
 	>();
 
 	for (const verkauf of verkaeufe) {
@@ -43,13 +51,20 @@ export function preisProMeterProTag(
 		for (const position of verkauf.positionen) {
 			if (position.produkt?.art !== "Baum") continue;
 
-			const meter = (position.hoehe_cm / 100) * position.menge;
-			if (meter <= 0) continue;
-
-			const eintrag = tage.get(datum) ?? { baeume: 0, meter: 0, umsatz: 0 };
+			const umsatz = position.einzelpreis * position.menge;
+			const eintrag = tage.get(datum) ?? {
+				baeume: 0,
+				meter: 0,
+				umsatz: 0,
+				meterUmsatz: 0,
+			};
 			eintrag.baeume += position.menge;
-			eintrag.meter += meter;
-			eintrag.umsatz += position.einzelpreis * position.menge;
+			eintrag.umsatz += umsatz;
+			const meter = (position.hoehe_cm / 100) * position.menge;
+			if (meter > 0) {
+				eintrag.meter += meter;
+				eintrag.meterUmsatz += umsatz;
+			}
 			tage.set(datum, eintrag);
 		}
 	}
@@ -61,6 +76,10 @@ export function preisProMeterProTag(
 			baeume: eintrag.baeume,
 			meter: eintrag.meter,
 			umsatz: eintrag.umsatz,
-			preisProMeter: eintrag.umsatz / eintrag.meter,
+			// Ohne Höhe gibt es keinen Meterpreis; die Saison-Summe bleibt trotzdem
+			// korrekt, weil die Karte preisProMeter · meter summiert.
+			preisProMeter:
+				eintrag.meter > 0 ? eintrag.meterUmsatz / eintrag.meter : 0,
+			preisProBaum: eintrag.baeume > 0 ? eintrag.umsatz / eintrag.baeume : 0,
 		}));
 }
