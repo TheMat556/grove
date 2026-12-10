@@ -22,6 +22,7 @@ import {
 	schneideSeite,
 } from "@/lib/filter";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
+import { nurAbSm, ZeilenDetails } from "../_crud/zeilen-details";
 import { deleteKundeAction } from "./actions";
 import { KundeDialog } from "./kunde-dialog";
 
@@ -116,10 +117,10 @@ export async function KundenList({
 				<TableHeader>
 					<TableRow>
 						<TableHead>Name</TableHead>
-						<TableHead>Typ</TableHead>
-						<TableHead>Telefon</TableHead>
-						<TableHead>PLZ</TableHead>
-						<TableHead>Adresse</TableHead>
+						<TableHead className={nurAbSm}>Typ</TableHead>
+						<TableHead className={nurAbSm}>Telefon</TableHead>
+						<TableHead className={nurAbSm}>PLZ</TableHead>
+						<TableHead className={nurAbSm}>Adresse</TableHead>
 						{kannBearbeiten && (
 							<TableHead className="text-right">Aktion</TableHead>
 						)}
@@ -128,11 +129,24 @@ export async function KundenList({
 				<TableBody>
 					{ausschnitt.zeilen.map((kunde) => (
 						<TableRow key={kunde.id}>
-							<TableCell className="font-medium">{kunde.name}</TableCell>
-							<TableCell>{TYP_LABELS[kundeTyp(kunde)]}</TableCell>
-							<TableCell>{kunde.telefon}</TableCell>
-							<TableCell>{kunde.plz || "–"}</TableCell>
-							<TableCell>{kunde.adresse}</TableCell>
+							<TableCell className="font-medium">
+								{kunde.name}
+								<ZeilenDetails
+									items={[
+										<span key="typ">{TYP_LABELS[kundeTyp(kunde)]}</span>,
+										<span key="telefon">{kunde.telefon}</span>,
+										<span key="adresse">
+											{kunde.plz} {kunde.adresse}
+										</span>,
+									]}
+								/>
+							</TableCell>
+							<TableCell className={nurAbSm}>
+								{TYP_LABELS[kundeTyp(kunde)]}
+							</TableCell>
+							<TableCell className={nurAbSm}>{kunde.telefon}</TableCell>
+							<TableCell className={nurAbSm}>{kunde.plz || "–"}</TableCell>
+							<TableCell className={nurAbSm}>{kunde.adresse}</TableCell>
 							{kannBearbeiten && (
 								<TableCell>
 									<div className="flex justify-end gap-2">

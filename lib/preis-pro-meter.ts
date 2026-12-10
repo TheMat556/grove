@@ -21,13 +21,20 @@ export type PreisProMeterTag = {
 	umsatz: number;
 	/** Gewichteter Durchschnitt: Tagesumsatz ÷ Tagesmeter. */
 	preisProMeter: number;
+	/**
+	 * Durchschnittlicher Verkaufspreis je Baum am Tag (Tagesumsatz ÷ verkaufte
+	 * Bäume). Beispiel: an einem Tag wurden für 10 €, 20 € und 30 € Bäume
+	 * verkauft – der Ø-Preis je Baum ist 20 €.
+	 */
+	preisProBaum: number;
 };
 
 /**
- * Durchschnittlicher Verkaufspreis je Meter Baumhöhe pro Verkaufstag.
- * Nur Baum-Positionen zählen (Kreuze haben keinen Meterpreis), Tage ohne
- * verkaufte Bäume entfallen. Sortierung: neueste zuerst. Die Zeitraum-Auswahl
- * der Karte filtert das fertige Tages-Ergebnis.
+ * Tagesauswertung der Baumverkäufe: Umsatz, Meter und Ø-Preise je Tag. Nur
+ * Baum-Positionen zählen (Kreuze haben keinen Meterpreis), Tage ohne verkaufte
+ * Bäume entfallen. Sortierung: neueste zuerst. Grundlage für die Karten
+ * „Ø Preis pro Meter" und „Ø Preis pro Baum"; deren Zeitraum-Auswahl filtert
+ * das fertige Tages-Ergebnis.
  */
 export function preisProMeterProTag(
 	verkaeufe: PreisProMeterVerkauf[],
@@ -62,5 +69,6 @@ export function preisProMeterProTag(
 			meter: eintrag.meter,
 			umsatz: eintrag.umsatz,
 			preisProMeter: eintrag.umsatz / eintrag.meter,
+			preisProBaum: eintrag.umsatz / eintrag.baeume,
 		}));
 }

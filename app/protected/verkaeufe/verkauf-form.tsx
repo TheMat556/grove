@@ -311,7 +311,7 @@ export function VerkaufForm({
 				</Alert>
 			)}
 
-			<Button type="submit" disabled={isPending} className="self-end">
+			<Button type="submit" full="end" disabled={isPending}>
 				{isPending ? "Speichern…" : "Weiter"}
 				<ArrowRight className="size-3.5" aria-hidden />
 			</Button>

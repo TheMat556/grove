@@ -22,6 +22,7 @@ import {
 } from "@/lib/filter";
 import type { Preisempfehlung } from "@/lib/schemas/preisempfehlung";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
+import { nurAbSm, ZeilenDetails } from "../_crud/zeilen-details";
 import { euroFormat } from "../verkaeufe/format";
 import { deletePreisempfehlungAction } from "./actions";
 import { PreisempfehlungDialog } from "./preisempfehlung-dialog";
@@ -153,7 +154,7 @@ export async function PreisempfehlungenList({
 				<TableHeader>
 					<TableRow>
 						<TableHead>Produkt</TableHead>
-						<TableHead>Art</TableHead>
+						<TableHead className={nurAbSm}>Art</TableHead>
 						<TableHead className="text-right">Preis</TableHead>
 						{kannBearbeiten && (
 							<TableHead className="text-right">Aktion</TableHead>
@@ -172,8 +173,11 @@ export async function PreisempfehlungenList({
 							<TableRow key={empfehlung.id}>
 								<TableCell className="font-medium">
 									{produkt?.bezeichnung ?? "–"}
+									<ZeilenDetails
+										items={[<span key="art">{produkt?.art ?? "–"}</span>]}
+									/>
 								</TableCell>
-								<TableCell>{produkt?.art ?? "–"}</TableCell>
+								<TableCell className={nurAbSm}>{produkt?.art ?? "–"}</TableCell>
 								<TableCell className="text-right whitespace-nowrap">
 									{euroFormat.format(empfehlung.preis)}
 								</TableCell>

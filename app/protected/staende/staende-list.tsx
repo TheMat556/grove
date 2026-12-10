@@ -22,6 +22,7 @@ import {
 	schneideSeite,
 } from "@/lib/filter";
 import { ConfirmDeleteForm } from "../_crud/confirm-delete-form";
+import { nurAbSm, ZeilenDetails } from "../_crud/zeilen-details";
 import { deleteStandAction } from "./actions";
 import { StandDialog } from "./stand-dialog";
 
@@ -116,9 +117,9 @@ export async function StaendeList({
 				<TableHeader>
 					<TableRow>
 						<TableHead>Bezeichnung</TableHead>
-						<TableHead>PLZ</TableHead>
-						<TableHead>Ort</TableHead>
-						<TableHead>Adresse</TableHead>
+						<TableHead className={nurAbSm}>PLZ</TableHead>
+						<TableHead className={nurAbSm}>Ort</TableHead>
+						<TableHead className={nurAbSm}>Adresse</TableHead>
 						{kannBearbeiten && (
 							<TableHead className="text-right">Aktion</TableHead>
 						)}
@@ -127,10 +128,26 @@ export async function StaendeList({
 				<TableBody>
 					{ausschnitt.zeilen.map((stand) => (
 						<TableRow key={stand.id}>
-							<TableCell className="font-medium">{stand.bezeichnung}</TableCell>
-							<TableCell>{stand.standort?.plz ?? "–"}</TableCell>
-							<TableCell>{stand.standort?.ort ?? "–"}</TableCell>
-							<TableCell>{stand.standort?.adresse ?? "–"}</TableCell>
+							<TableCell className="font-medium">
+								{stand.bezeichnung}
+								<ZeilenDetails
+									items={[
+										<span key="ort">
+											{stand.standort?.plz ?? "–"} {stand.standort?.ort ?? ""}
+										</span>,
+										<span key="adresse">{stand.standort?.adresse ?? "–"}</span>,
+									]}
+								/>
+							</TableCell>
+							<TableCell className={nurAbSm}>
+								{stand.standort?.plz ?? "–"}
+							</TableCell>
+							<TableCell className={nurAbSm}>
+								{stand.standort?.ort ?? "–"}
+							</TableCell>
+							<TableCell className={nurAbSm}>
+								{stand.standort?.adresse ?? "–"}
+							</TableCell>
 							{kannBearbeiten && (
 								<TableCell>
 									<div className="flex justify-end gap-2">

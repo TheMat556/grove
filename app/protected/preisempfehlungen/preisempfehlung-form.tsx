@@ -101,7 +101,7 @@ export function PreisempfehlungForm({
 				</Alert>
 			)}
 
-			<Button type="submit" disabled={isPending} className="self-end">
+			<Button type="submit" full="end" disabled={isPending}>
 				{isPending
 					? "Speichern…"
 					: mode === "create"

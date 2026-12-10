@@ -76,7 +76,7 @@ export function SaisonForm({ mode, saison, onSuccess }: SaisonFormProps) {
 				</Alert>
 			)}
 
-			<Button type="submit" disabled={isPending} className="self-start">
+			<Button type="submit" full="start" disabled={isPending}>
 				{isPending
 					? "Speichern…"
 					: mode === "create"

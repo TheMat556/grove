@@ -37,8 +37,32 @@ describe("preisProMeterProTag", () => {
 				meter: 5,
 				umsatz: 95,
 				preisProMeter: 19,
+				preisProBaum: 47.5,
 			},
 		]);
+	});
+
+	it("mittelt den Verkaufspreis je Baum: 10 €, 20 €, 30 € ergeben 20 €", () => {
+		const tage = preisProMeterProTag([
+			{
+				verkauft_am: "2026-12-05T12:00:00Z",
+				positionen: [baum(2, 1, 10), baum(2, 1, 20), baum(3, 1, 30)],
+			},
+		]);
+
+		expect(tage[0].preisProBaum).toBe(20);
+	});
+
+	it("gewichtet den Baumpreis mit der Menge einer Position", () => {
+		const tage = preisProMeterProTag([
+			{
+				verkauft_am: "2026-12-05T12:00:00Z",
+				positionen: [baum(2, 2, 10), baum(2, 1, 20)],
+			},
+		]);
+
+		// (2 × 10 € + 1 × 20 €) ÷ 3 Bäume = 13,33 €
+		expect(tage[0].preisProBaum).toBeCloseTo(40 / 3);
 	});
 
 	it("summiert mehrere Verkäufe desselben Tages", () => {
