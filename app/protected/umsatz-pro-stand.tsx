@@ -9,18 +9,11 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import { ZeitraumWahl } from "@/components/zeitraum-wahl";
 import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
-import {
-	UMSATZ_ZEITRAEUME,
 	type UmsatzVerkauf,
-	type UmsatzZeitraum,
 	umsatzProStand,
+	type Zeitraum,
 } from "@/lib/umsatz";
 import { euroFormat } from "./verkaeufe/format";
 
@@ -29,9 +22,9 @@ type UmsatzProStandCardProps = {
 	verkaeufe: UmsatzVerkauf[];
 };
 
-/** Umsatz je Stand mit Zeitraum-Filter (Heute, 3 Tage, Woche, Saison). */
+/** Umsatz je Stand mit Zeitraum-Filter (Vorlagen oder freier Bereich). */
 export function UmsatzProStandCard({ verkaeufe }: UmsatzProStandCardProps) {
-	const [zeitraum, setZeitraum] = useState<UmsatzZeitraum>("woche");
+	const [zeitraum, setZeitraum] = useState<Zeitraum>("woche");
 	const zeilen = umsatzProStand(verkaeufe, zeitraum);
 	const gesamt = zeilen.reduce((summe, zeile) => summe + zeile.umsatz, 0);
 	const max = Math.max(...zeilen.map((zeile) => zeile.umsatz), 1);
@@ -51,24 +44,7 @@ export function UmsatzProStandCard({ verkaeufe }: UmsatzProStandCardProps) {
 								: `Gesamt: ${euroFormat.format(gesamt)}`}
 						</CardDescription>
 					</div>
-					<Select
-						items={UMSATZ_ZEITRAEUME}
-						value={zeitraum}
-						onValueChange={(next) =>
-							next && setZeitraum(next as UmsatzZeitraum)
-						}
-					>
-						<SelectTrigger aria-label="Zeitraum">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent align="end">
-							{UMSATZ_ZEITRAEUME.map((option) => (
-								<SelectItem key={option.value} value={option.value}>
-									{option.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+					<ZeitraumWahl wert={zeitraum} onWertChange={setZeitraum} />
 				</div>
 			</CardHeader>
 			<CardContent>
