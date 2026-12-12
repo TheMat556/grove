@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { PreisProMeterVerkauf } from "@/lib/preis-pro-meter";
 import { toIsoDate } from "@/lib/saison";
@@ -43,7 +43,7 @@ describe("PreisProBaumCard", () => {
 		);
 
 		// Letzte Woche: nur der heutige Tag mit einem Baum zu 50 €.
-		expect(screen.getAllByRole("row")).toHaveLength(2);
+		expect(screen.getAllByRole("row")).toHaveLength(3);
 		expect(screen.getByRole("cell", { name: /50,00/ })).toBeInTheDocument();
 		expect(
 			screen.queryByRole("cell", { name: /40,00/ }),
@@ -54,7 +54,7 @@ describe("PreisProBaumCard", () => {
 		});
 
 		// Gesamte Saison: beide Verkaufstage.
-		expect(screen.getAllByRole("row")).toHaveLength(3);
+		expect(screen.getAllByRole("row")).toHaveLength(4);
 		expect(screen.getByRole("cell", { name: /40,00/ })).toBeInTheDocument();
 	});
 
@@ -73,6 +73,22 @@ describe("PreisProBaumCard", () => {
 		expect(
 			screen.getByText(/Ø 20,00 € pro Baum an 1 Verkaufstag/),
 		).toBeInTheDocument();
+	});
+
+	it("zeigt Summen und Ø der ganzen Saison am Tabellenende", () => {
+		render(
+			<PreisProBaumCard
+				verkaeufe={[
+					baumVerkauf(heute, 2, 10),
+					baumVerkauf(heute, 2, 20),
+					baumVerkauf(heute, 3, 30),
+				]}
+			/>,
+		);
+
+		const fuss = within(screen.getByText("Saison gesamt").closest("tr")!);
+		expect(fuss.getByText("3")).toBeInTheDocument();
+		expect(fuss.getByText(/20,00/)).toBeInTheDocument();
 	});
 
 	it("zeigt einen Hinweis, wenn die Saison keine Baumverkäufe hat", () => {

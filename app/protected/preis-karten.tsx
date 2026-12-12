@@ -10,31 +10,22 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
-import {
 	Table,
 	TableBody,
 	TableCell,
+	TableFooter,
 	TableHead,
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { ZeitraumWahl } from "@/components/zeitraum-wahl";
 import {
 	type PreisProMeterTag,
 	type PreisProMeterVerkauf,
 	preisProMeterProTag,
 } from "@/lib/preis-pro-meter";
 import { formatIsoDatum } from "@/lib/saison";
-import {
-	UMSATZ_ZEITRAEUME,
-	type UmsatzZeitraum,
-	zeitraumGrenze,
-} from "@/lib/umsatz";
+import { istImZeitraum, type Zeitraum } from "@/lib/umsatz";
 import { euroFormat } from "./verkaeufe/format";
 
 const meterFormat = new Intl.NumberFormat("de-DE", {
@@ -114,13 +105,10 @@ function TagespreisCard({
 	metrik: Metrik;
 }) {
 	const config = METRIKEN[metrik];
-	const [zeitraum, setZeitraum] = useState<UmsatzZeitraum>("woche");
+	const [zeitraum, setZeitraum] = useState<Zeitraum>("woche");
 	const saisonTage = preisProMeterProTag(verkaeufe);
 	// Der Zeitraum begrenzt nur die Anzeige; die Saison-Kennzahl bleibt vollständig.
-	const grenze = zeitraumGrenze(zeitraum);
-	const tage = grenze
-		? saisonTage.filter((tag) => tag.datum >= grenze)
-		: saisonTage;
+	const tage = saisonTage.filter((tag) => istImZeitraum(tag.datum, zeitraum));
 	// Die Meter-Karte zeigt nur Tage mit Meter; die Baum-Karte alle Verkaufstage.
 	const zeilen = config.filter ? tage.filter(config.filter) : tage;
 	const gesamtNenner = saisonTage.reduce(
@@ -132,6 +120,9 @@ function TagespreisCard({
 		0,
 	);
 	const durchschnitt = gesamtNenner > 0 ? gesamtZaehler / gesamtNenner : 0;
+	// Fußzeile: Summen und Ø über die ganze Saison, unabhängig vom Zeitraum.
+	// Die Meter-Spalte gibt es nur bei der Meter-Karte; ihr Nenner ist die Meter-Summe.
+	const gesamtBaeume = saisonTage.reduce((summe, tag) => summe + tag.baeume, 0);
 
 	return (
 		<Card>
@@ -148,24 +139,7 @@ function TagespreisCard({
 								: config.beschreibung(durchschnitt, saisonTage.length)}
 						</CardDescription>
 					</div>
-					<Select
-						items={UMSATZ_ZEITRAEUME}
-						value={zeitraum}
-						onValueChange={(next) =>
-							next && setZeitraum(next as UmsatzZeitraum)
-						}
-					>
-						<SelectTrigger aria-label="Zeitraum">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent align="end">
-							{UMSATZ_ZEITRAEUME.map((option) => (
-								<SelectItem key={option.value} value={option.value}>
-									{option.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+					<ZeitraumWahl wert={zeitraum} onWertChange={setZeitraum} />
 				</div>
 			</CardHeader>
 			<CardContent>
@@ -209,6 +183,24 @@ function TagespreisCard({
 								</TableRow>
 							))}
 						</TableBody>
+						<TableFooter>
+							<TableRow>
+								<TableCell className="whitespace-nowrap">
+									Saison gesamt
+								</TableCell>
+								<TableCell className="text-right tabular-nums">
+									{gesamtBaeume}
+								</TableCell>
+								{config.extraKopf && (
+									<TableCell className="text-right tabular-nums">
+										{meterFormat.format(gesamtNenner)}
+									</TableCell>
+								)}
+								<TableCell className="text-right font-medium tabular-nums">
+									{euroFormat.format(durchschnitt)}
+								</TableCell>
+							</TableRow>
+						</TableFooter>
 					</Table>
 				)}
 			</CardContent>

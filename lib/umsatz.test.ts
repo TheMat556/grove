@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { type UmsatzVerkauf, umsatzProStand } from "@/lib/umsatz";
+import {
+	taeglicheStatistik,
+	type UmsatzVerkauf,
+	umsatzProStand,
+} from "@/lib/umsatz";
 
 const jetzt = new Date("2026-11-27T12:00:00Z");
 
@@ -57,5 +61,72 @@ describe("umsatzProStand", () => {
 		];
 
 		expect(umsatzProStand(nachMitternacht, "heute", jetzt)).toHaveLength(1);
+	});
+});
+
+describe("freier Zeitraum", () => {
+	it("filtert inklusive beider Grenzen", () => {
+		expect(
+			umsatzProStand(
+				verkaeufe,
+				{ von: "2026-11-25", bis: "2026-11-26" },
+				jetzt,
+			),
+		).toEqual([
+			{ standId: "a", stand: "Stand A", umsatz: 50, anzahl: 1 },
+			{ standId: "b", stand: "Stand B", umsatz: 30, anzahl: 1 },
+		]);
+	});
+});
+
+describe("taeglicheStatistik", () => {
+	const statistik = [
+		{ verkauft_am: "2026-11-27T10:00:00Z", preis_gesamt: 100, baeume: 2 },
+		{ verkauft_am: "2026-11-20T10:00:00Z", preis_gesamt: 999, baeume: 5 },
+	];
+
+	it("füllt jeden Tag des Zeitraums auf, auch ohne Verkauf", () => {
+		expect(
+			taeglicheStatistik(
+				statistik,
+				{ von: "2026-11-25", bis: "2026-11-27" },
+				jetzt,
+			),
+		).toEqual([
+			{ datum: "2026-11-25", baeume: 0, umsatz: 0 },
+			{ datum: "2026-11-26", baeume: 0, umsatz: 0 },
+			{ datum: "2026-11-27", baeume: 2, umsatz: 100 },
+		]);
+	});
+
+	it("umfasst bei der letzten Woche sieben Kalendertage bis heute", () => {
+		const tage = taeglicheStatistik(statistik, "woche", jetzt);
+
+		expect(tage.map((tag) => tag.datum)).toEqual([
+			"2026-11-21",
+			"2026-11-22",
+			"2026-11-23",
+			"2026-11-24",
+			"2026-11-25",
+			"2026-11-26",
+			"2026-11-27",
+		]);
+		expect(tage.at(-1)).toEqual({
+			datum: "2026-11-27",
+			baeume: 2,
+			umsatz: 100,
+		});
+	});
+
+	it("beginnt bei der gesamten Saison am ersten Verkaufstag", () => {
+		const tage = taeglicheStatistik(statistik, "gesamt", jetzt);
+
+		expect(tage).toHaveLength(8);
+		expect(tage[0]).toEqual({
+			datum: "2026-11-20",
+			baeume: 5,
+			umsatz: 999,
+		});
+		expect(tage.at(-1)?.datum).toBe("2026-11-27");
 	});
 });

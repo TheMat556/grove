@@ -7,6 +7,7 @@ import {
 	Phone,
 	Receipt,
 	ShoppingBag,
+	TreePine,
 	Truck,
 } from "lucide-react";
 import Link from "next/link";
@@ -39,14 +40,16 @@ import { darfBearbeiten } from "@/lib/data/session";
 import { getStaende } from "@/lib/data/stand";
 import { getVerkaeufeMitDetails } from "@/lib/data/verkauf";
 import { googleMapsUrl } from "@/lib/maps";
+import { baumMenge } from "@/lib/preis-pro-meter";
 import { formatIsoDatum, toIsoDate } from "@/lib/saison";
 import { getSaisonSelection } from "@/lib/saison-context";
 import { cn } from "@/lib/utils";
-import { zaehlungenProTag } from "@/lib/verlauf";
+import { summenProTag, zaehlungenProTag } from "@/lib/verlauf";
 import { DashboardStandFilter } from "./dashboard-stand-filter";
 import { PreisProBaumCard, PreisProMeterCard } from "./preis-karten";
 import { setzeReservierungStatusAction } from "./reservierungen/actions";
 import { ReservierungUebersichtDialog } from "./reservierungen/reservierung-uebersicht-dialog";
+import { StatistikKarte } from "./statistik-karte";
 import { UmsatzProStandCard } from "./umsatz-pro-stand";
 import { euroFormat, kundeAdresse, versandLabel } from "./verkaeufe/format";
 
@@ -188,6 +191,31 @@ async function Dashboard({
 		})),
 	}));
 
+	// Statistik-Karte: Baumzahl je Verkauf plus Gesamtumsatz für den Zeitraum.
+	const statistikVerkaufe = sichtbareVerkaeufe.map((verkauf) => ({
+		verkauft_am: verkauf.verkauft_am,
+		preis_gesamt: verkauf.preis_gesamt,
+		baeume: verkauf.positionen.reduce(
+			(summe, position) => summe + baumMenge(position),
+			0,
+		),
+	}));
+
+	// KPI-Kachel: Bäume und Umsatz der ganzen Saison (wie Verkäufe heute).
+	const baeumeSaison = statistikVerkaufe.reduce(
+		(summe, verkauf) => summe + verkauf.baeume,
+		0,
+	);
+	const umsatzSaison = statistikVerkaufe.reduce(
+		(summe, verkauf) => summe + verkauf.preis_gesamt,
+		0,
+	);
+	const baeumeSerie = summenProTag(
+		statistikVerkaufe.map((verkauf) => verkauf.verkauft_am),
+		statistikVerkaufe.map((verkauf) => verkauf.baeume),
+		14,
+	);
+
 	const smsHinweis = !einstellungen
 		? "SMS-Erinnerung noch nicht konfiguriert"
 		: einstellungen.sms_aktiv
@@ -196,7 +224,7 @@ async function Dashboard({
 
 	return (
 		<div className="flex flex-col gap-6">
-			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 				<Kennzahl
 					titel="Verkäufe heute"
 					wert={verkaeufeHeute.length}
@@ -204,6 +232,14 @@ async function Dashboard({
 					icon={Receipt}
 					farbe="gruen"
 					werte={verkaufsSerie}
+				/>
+				<Kennzahl
+					titel="Bäume verkauft"
+					wert={baeumeSaison}
+					hinweis={`Umsatz Saison: ${euroFormat.format(umsatzSaison)}`}
+					icon={TreePine}
+					farbe="gruen"
+					werte={baeumeSerie}
 				/>
 				<Kennzahl
 					titel="Offene Reservierungen"
@@ -222,6 +258,8 @@ async function Dashboard({
 					werte={lieferungsSerie}
 				/>
 			</div>
+
+			<StatistikKarte verkaeufe={statistikVerkaufe} />
 
 			<PreisProMeterCard verkaeufe={preisProMeterVerkaufe} />
 
