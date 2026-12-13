@@ -29,6 +29,11 @@ export type PreisProMeterTag = {
 	preisProBaum: number;
 };
 
+/** Verkaufte Bäume einer Position; Kreuze und andere Produkte zählen nicht. */
+export function baumMenge(position: PreisProMeterPosition): number {
+	return position.produkt?.art === "Baum" ? position.menge : 0;
+}
+
 /**
  * Tagesauswertung der Baumverkäufe: Umsatz, Meter und Ø-Preise je Tag. Nur
  * Baum-Positionen zählen (Kreuze haben keinen Meterpreis), Tage ohne verkaufte
@@ -49,18 +54,19 @@ export function preisProMeterProTag(
 		const datum = toIsoDate(new Date(verkauf.verkauft_am));
 
 		for (const position of verkauf.positionen) {
-			if (position.produkt?.art !== "Baum") continue;
+			const baeume = baumMenge(position);
+			if (baeume === 0) continue;
 
-			const umsatz = position.einzelpreis * position.menge;
+			const umsatz = position.einzelpreis * baeume;
 			const eintrag = tage.get(datum) ?? {
 				baeume: 0,
 				meter: 0,
 				umsatz: 0,
 				meterUmsatz: 0,
 			};
-			eintrag.baeume += position.menge;
+			eintrag.baeume += baeume;
 			eintrag.umsatz += umsatz;
-			const meter = (position.hoehe_cm / 100) * position.menge;
+			const meter = (position.hoehe_cm / 100) * baeume;
 			if (meter > 0) {
 				eintrag.meter += meter;
 				eintrag.meterUmsatz += umsatz;
