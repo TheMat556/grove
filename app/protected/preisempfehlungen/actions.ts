@@ -5,7 +5,10 @@ import {
 	deletePreisempfehlung,
 	updatePreisempfehlung,
 } from "@/lib/data/preisempfehlung";
-import { preisempfehlungInsertSchema } from "@/lib/schemas/preisempfehlung";
+import {
+	preisempfehlungFormInput,
+	preisempfehlungInsertSchema,
+} from "@/lib/schemas/preisempfehlung";
 import {
 	createEntityActions,
 	type EntityFormState,
@@ -19,12 +22,7 @@ const {
 	deleteAction: deletePreisempfehlungAction,
 } = createEntityActions({
 	insertSchema: preisempfehlungInsertSchema,
-	mapInput: (formData) => ({
-		saison_id: formData.get("saison_id"),
-		produkt_id: formData.get("produkt_id"),
-		// Roher String; z.coerce im Schema parst (leeres Feld -> Feldfehler).
-		preis: formData.get("preis"),
-	}),
+	mapInput: preisempfehlungFormInput,
 	create: createPreisempfehlung,
 	update: updatePreisempfehlung,
 	remove: deletePreisempfehlung,

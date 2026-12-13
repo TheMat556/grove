@@ -6,6 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import type { Saison } from "@/lib/schemas/saison";
+import {
+	saisonCreateSchema,
+	saisonFormInput,
+	saisonUpdateSchema,
+} from "@/lib/schemas/saison";
+import { pruefeMit } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createSaisonAction,
@@ -21,11 +27,22 @@ type SaisonFormProps = {
 	onSuccess?: () => void;
 };
 
+/** Formular für eine Saison; speichert asynchron (Dialog schließt sofort). */
 export function SaisonForm({ mode, saison, onSuccess }: SaisonFormProps) {
 	const { state, isPending, formProps } = useServerForm(
 		mode === "create" ? createSaisonAction : updateSaisonAction,
 		initialState,
 		onSuccess,
+		{
+			entity: "saison",
+			art: mode === "create" ? "create" : "update",
+			label: "Saison",
+			// Create/Update prüfen unterschiedlich (active-Feld, siehe actions).
+			pruefen: pruefeMit(
+				mode === "create" ? saisonCreateSchema : saisonUpdateSchema,
+				saisonFormInput,
+			),
+		},
 	);
 
 	return (

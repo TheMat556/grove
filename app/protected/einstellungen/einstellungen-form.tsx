@@ -11,7 +11,12 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { EinstellungenUpdate } from "@/lib/schemas/einstellungen";
+import {
+	type EinstellungenUpdate,
+	einstellungenFormInput,
+	einstellungenUpdateSchema,
+} from "@/lib/schemas/einstellungen";
+import { pruefeMit } from "../_crud/async-form";
 import type { EntityFormState } from "../_crud/entity-actions";
 import { useServerForm } from "../_crud/use-server-form";
 import { updateEinstellungenAction } from "./actions";
@@ -22,11 +27,21 @@ type EinstellungenFormProps = {
 
 const initialState: EntityFormState = {};
 
-/** Formular für die globalen Einstellungen; Fehler kommen aus der Server-Action. */
+/**
+ * Formular für die globalen Einstellungen; speichert asynchron – Feldfehler
+ * kommen sofort aus der lokalen Prüfung, der Erfolg aus dem Feedback-Dialog.
+ */
 export function EinstellungenForm({ einstellungen }: EinstellungenFormProps) {
 	const { state, isPending, formProps } = useServerForm(
 		updateEinstellungenAction,
 		initialState,
+		undefined,
+		{
+			entity: "einstellungen",
+			art: "update",
+			label: "Einstellungen",
+			pruefen: pruefeMit(einstellungenUpdateSchema, einstellungenFormInput),
+		},
 	);
 
 	return (
@@ -75,12 +90,6 @@ export function EinstellungenForm({ einstellungen }: EinstellungenFormProps) {
 				<Alert variant="destructive">
 					<AlertDescription>{state.message}</AlertDescription>
 				</Alert>
-			)}
-
-			{state.success && (
-				<p className="text-sm text-muted-foreground">
-					Einstellungen gespeichert.
-				</p>
 			)}
 
 			<Button type="submit" disabled={isPending} className="self-start">

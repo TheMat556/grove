@@ -21,3 +21,17 @@ export const standMitStandortSchema = standInsertSchema
 	.extend(standortInsertSchema.shape);
 
 export type StandMitStandortInput = z.infer<typeof standMitStandortSchema>;
+
+/**
+ * FormData → Eingabeobjekt für Anlegen und Bearbeiten. Rohe Strings; z.coerce
+ * im Schema parst die PLZ (leeres Feld -> Feldfehler). Client und Server
+ * teilen sich dieses Mapping.
+ */
+export function standMitStandortFormInput(formData: FormData) {
+	return {
+		bezeichnung: formData.get("bezeichnung"),
+		plz: formData.get("plz"),
+		ort: formData.get("ort"),
+		adresse: formData.get("adresse"),
+	};
+}

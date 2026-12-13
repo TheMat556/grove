@@ -2,6 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import {
+	beansprucheOderSkip,
+	freigebenAnfrage,
+} from "@/lib/data/anfrage-journal";
 import { createKunde } from "@/lib/data/kunde";
 import {
 	createReservierungMitProfil,
@@ -11,9 +15,11 @@ import {
 } from "@/lib/data/reservierung";
 import { assertDarfAendern } from "@/lib/data/session";
 import { uuidSchema } from "@/lib/schemas/common";
-import { kundeInsertSchema } from "@/lib/schemas/kunde";
+import { kundeFormInput, kundeInsertSchema } from "@/lib/schemas/kunde";
 import {
+	NEUER_KUNDE_PLATZHALTER,
 	reservierungCreateSchema,
+	reservierungFormInput,
 	reservierungInsertSchema,
 } from "@/lib/schemas/reservierung";
 import {
@@ -25,29 +31,6 @@ export type ReservierungFormState = EntityFormState & {
 	/** Inline angelegter Kunde, falls die Reservierung danach scheitert. */
 	kunde?: { id: string; name: string };
 };
-
-/** Platzhalter-Kunde, damit die Reservierung parallel zum neuen Kunden validiert wird. */
-const NEUER_KUNDE_PLATZHALTER = "00000000-0000-4000-8000-000000000000";
-
-/**
- * FormData → Eingabeobjekt für Anlegen und Bearbeiten. `kundeId` überschreibt
- * das Formularfeld (Inline angelegter Kunde beim Reservierungs-Submit).
- */
-function reservierungInput(formData: FormData, kundeId?: string) {
-	return {
-		saison_id: formData.get("saison_id"),
-		stand_id: formData.get("stand_id"),
-		kunde_id: kundeId ?? formData.get("kunde_id"),
-		versandart: formData.get("versandart"),
-		geplantes_datum: formData.get("geplantes_datum"),
-		// Leeres Feld -> null (DB nullable), nicht 0.
-		anzahlungsbetrag: formData.get("anzahlungsbetrag") || null,
-		anmerkung: formData.get("anmerkung") || null,
-		// Nur das Bearbeiten-Formular sendet einen Status; beim Anlegen gilt der
-		// DB-Default 'offen' (undefined fällt durch das optionale Schema).
-		status: formData.get("status") || undefined,
-	};
-}
 
 /**
  * Legt eine Reservierung an. Optional mit verkauf_id: Dann wird sie in derselben
@@ -65,17 +48,11 @@ async function createReservierungAction(
 	const neuerKunde = formData.get("neuer_kunde") === "1";
 
 	const kundeParsed = neuerKunde
-		? kundeInsertSchema.safeParse({
-				name: formData.get("name"),
-				telefon: formData.get("telefon"),
-				plz: formData.get("plz"),
-				adresse: formData.get("adresse"),
-				ist_firma: formData.get("ist_firma") === "on",
-			})
+		? kundeInsertSchema.safeParse(kundeFormInput(formData))
 		: null;
 
 	const parsed = reservierungCreateSchema.safeParse(
-		reservierungInput(
+		reservierungFormInput(
 			formData,
 			neuerKunde ? NEUER_KUNDE_PLATZHALTER : undefined,
 		),
@@ -94,11 +71,19 @@ async function createReservierungAction(
 		return { errors: { ...reservierungFehler, ...kundeFehler } };
 	}
 
+	// Replay-Schutz vor dem ersten Nebeneffekt (Inline-Kunde!): Wurde diese
+	// Reservierung bereits angelegt (PWA zwischendurch geschlossen, Request
+	// wiederholt), weder Kunde noch Reservierung erneut anlegen.
+	if (!(await beansprucheOderSkip(formData))) {
+		return { success: true };
+	}
+
 	let neuerKundeDatensatz: { id: string; name: string } | undefined;
 	if (kundeParsed?.success) {
 		try {
 			neuerKundeDatensatz = await createKunde(kundeParsed.data);
 		} catch (e) {
+			await freigebenAnfrage(formData);
 			return {
 				message:
 					e instanceof Error
@@ -120,6 +105,7 @@ async function createReservierungAction(
 			await createReservierungMitProfil(daten);
 		}
 	} catch (e) {
+		await freigebenAnfrage(formData);
 		return {
 			message:
 				e instanceof Error
@@ -141,7 +127,7 @@ const {
 	deleteAction: deleteReservierungAction,
 } = createEntityActions({
 	insertSchema: reservierungInsertSchema,
-	mapInput: reservierungInput,
+	mapInput: reservierungFormInput,
 	update: updateReservierung,
 	remove: deleteReservierung,
 	labels: { singular: "Reservierung" },

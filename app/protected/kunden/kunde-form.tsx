@@ -4,7 +4,12 @@ import { useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import type { Kunde } from "@/lib/schemas/kunde";
+import {
+	type Kunde,
+	kundeFormInput,
+	kundeInsertSchema,
+} from "@/lib/schemas/kunde";
+import { pruefeMit } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createKundeAction,
@@ -22,12 +27,23 @@ type KundeFormProps = {
 	onSuccess?: () => void;
 };
 
-/** Formular für einen Kunden; meldet Erfolg an den umgebenden Dialog. */
+/**
+ * Formular für einen Kunden (im Dialog): speichert asynchron – der Dialog
+ * schließt sofort, der Erfolg kommt über den Feedback-Dialog. (Das
+ * Inline-Panel in reservierung-form nutzt useServerForm direkt, weil seine
+ * Auswahl die id aus der Server-Antwort braucht.)
+ */
 export function KundeForm({ mode, kunde, onSuccess }: KundeFormProps) {
 	const { state, isPending, formProps } = useServerForm<KundeFormState>(
 		mode === "create" ? createKundeAction : updateKundeAction,
 		initialState,
 		onSuccess,
+		{
+			entity: "kunde",
+			art: mode === "create" ? "create" : "update",
+			label: "Kunde",
+			pruefen: pruefeMit(kundeInsertSchema, kundeFormInput),
+		},
 	);
 	const [werte, setWerte] = useState<KundeWerte>({
 		name: kunde?.name ?? "",

@@ -36,5 +36,19 @@ export const produktCreateSchema = produktInsertSchema.refine(
  */
 export const produktUpdateSchema = produktCreateSchema;
 
+/**
+ * FormData → Eingabeobjekt für Anlegen und Bearbeiten. Rohe Strings; z.coerce
+ * im Schema parst (leeres Feld -> Feldfehler). Client und Server teilen sich
+ * dieses Mapping.
+ */
+export function produktFormInput(formData: FormData) {
+	return {
+		art: formData.get("art"),
+		bezeichnung: formData.get("bezeichnung"),
+		von_cm: formData.get("von_cm"),
+		bis_cm: formData.get("bis_cm"),
+	};
+}
+
 export type Produkt = z.infer<typeof produktSchema>;
 export type ProduktInsert = z.infer<typeof produktInsertSchema>;

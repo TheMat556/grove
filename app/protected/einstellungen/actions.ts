@@ -1,9 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import {
+	beansprucheOderSkip,
+	freigebenAnfrage,
+} from "@/lib/data/anfrage-journal";
 import { updateEinstellungen } from "@/lib/data/einstellungen";
 import { assertDarfAendern } from "@/lib/data/session";
-import { einstellungenUpdateSchema } from "@/lib/schemas/einstellungen";
+import {
+	einstellungenFormInput,
+	einstellungenUpdateSchema,
+} from "@/lib/schemas/einstellungen";
 import type { EntityFormState } from "../_crud/entity-actions";
 
 /** Speichert die globalen Einstellungen (SMS-Vorlaufzeit und -Uhrzeit). */
@@ -11,11 +18,9 @@ export async function updateEinstellungenAction(
 	_prevState: EntityFormState,
 	formData: FormData,
 ): Promise<EntityFormState> {
-	const parsed = einstellungenUpdateSchema.safeParse({
-		sms_aktiv: formData.get("sms_aktiv") === "on",
-		sms_vorlauf_tage: formData.get("sms_vorlauf_tage"),
-		sms_uhrzeit: formData.get("sms_uhrzeit"),
-	});
+	const parsed = einstellungenUpdateSchema.safeParse(
+		einstellungenFormInput(formData),
+	);
 
 	if (!parsed.success) {
 		return {
@@ -23,11 +28,17 @@ export async function updateEinstellungenAction(
 		};
 	}
 
+	// Replay-Schutz: bereits ausgeführte Speicherungen überspringen.
+	if (!(await beansprucheOderSkip(formData))) {
+		return { success: true };
+	}
+
 	try {
 		// Anmeldung prüfen, zusätzlich zum Proxy – wie bei den CRUD-Actions.
 		await assertDarfAendern();
 		await updateEinstellungen(parsed.data);
 	} catch (e) {
+		await freigebenAnfrage(formData);
 		return {
 			message:
 				e instanceof Error

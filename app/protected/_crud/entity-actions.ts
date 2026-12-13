@@ -1,6 +1,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ZodError, ZodType } from "zod";
+import {
+	beansprucheOderSkip,
+	freigebenAnfrage,
+} from "@/lib/data/anfrage-journal";
 import { assertDarfAendern } from "@/lib/data/session";
 
 /**
@@ -72,6 +76,19 @@ function toFieldErrors(error: ZodError): Record<string, string[]> {
 }
 
 /**
+ * Idempotenz für Formular-Submits (beansprucheOderSkip/freigebenAnfrage):
+ * Replay-Schutz, der bereits über den $schluessel ausgeführte Requests
+ * überspringt, und Freigeben nach fehlgeschlagenen Writes – siehe
+ * lib/data/anfrage-journal.ts.
+ */
+
+/** Signatur einer Formular-Server-Action (create/update). */
+export type FormAktion = (
+	state: EntityFormState,
+	formData: FormData,
+) => Promise<EntityFormState>;
+
+/**
  * Baut die mechanischen Server-Action-Bausteine für ein CRUD-Entity:
  * createAction, updateAction und deleteAction. create() und remove() sind
  * optional – ohne sie wird der jeweilige Baustein nicht gebaut bzw. lehnt
@@ -114,11 +131,18 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 				return { errors: toFieldErrors(parsed.error) };
 			}
 
+			// Replay-Schutz: bereits ausgeführte Requests (gleicher $schluessel)
+			// überspringen und als Erfolg melden, statt doppelt anzulegen.
+			if (!(await beansprucheOderSkip(formData))) {
+				return { success: true };
+			}
+
 			let row: unknown;
 			try {
 				await assertDarfAendern();
 				row = await create(parsed.data as T);
 			} catch (e) {
+				await freigebenAnfrage(formData);
 				return {
 					message:
 						e instanceof Error
@@ -150,10 +174,17 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 				return { errors: toFieldErrors(parsed.error) };
 			}
 
+			// Replay-Schutz wie beim Anlegen: bereits ausgeführte Updates
+			// überspringen (Idempotenz) statt erneut anzuwenden.
+			if (!(await beansprucheOderSkip(formData))) {
+				return { success: true };
+			}
+
 			try {
 				await assertDarfAendern();
 				await update(id, parsed.data as T);
 			} catch (e) {
+				await freigebenAnfrage(formData);
 				return {
 					message:
 						e instanceof Error

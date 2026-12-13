@@ -83,6 +83,21 @@ export type Database = {
 					},
 				];
 			};
+			tb_anfrage_journal: {
+				Row: {
+					erstellt_am: string;
+					schluessel: string;
+				};
+				Insert: {
+					erstellt_am?: string;
+					schluessel: string;
+				};
+				Update: {
+					erstellt_am?: string;
+					schluessel?: string;
+				};
+				Relationships: [];
+			};
 			tb_einstellungen: {
 				Row: {
 					id: number;
@@ -711,6 +726,7 @@ export type Database = {
 				Args: { p_verkauf_id: string };
 				Returns: undefined;
 			};
+			fn_anfrage_journal_aufraeumen: { Args: never; Returns: undefined };
 			fn_ist_admin: { Args: never; Returns: boolean };
 			update_verkauf_mit_positionen: {
 				Args: { p_kopf: Json; p_positionen: Json; p_verkauf_id: string };

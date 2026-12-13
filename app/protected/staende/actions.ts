@@ -5,7 +5,10 @@ import {
 	deleteStandMitStandort,
 	updateStandMitStandort,
 } from "@/lib/data/stand";
-import { standMitStandortSchema } from "@/lib/schemas/stand";
+import {
+	standMitStandortFormInput,
+	standMitStandortSchema,
+} from "@/lib/schemas/stand";
 import {
 	createEntityActions,
 	type EntityFormState,
@@ -19,13 +22,7 @@ const {
 	deleteAction: deleteStandAction,
 } = createEntityActions({
 	insertSchema: standMitStandortSchema,
-	mapInput: (formData) => ({
-		bezeichnung: formData.get("bezeichnung"),
-		// Rohe Strings; z.coerce im Schema parst die PLZ (leeres Feld -> Feldfehler).
-		plz: formData.get("plz"),
-		ort: formData.get("ort"),
-		adresse: formData.get("adresse"),
-	}),
+	mapInput: standMitStandortFormInput,
 	create: createStandMitStandort,
 	update: updateStandMitStandort,
 	remove: deleteStandMitStandort,

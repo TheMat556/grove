@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -17,6 +17,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { preisGesamt } from "@/lib/schemas/verkauf";
 import type { Tables } from "@/lib/supabase/database.types";
+import { eintragEntfernen, journalieren } from "../_crud/anfrage-journal";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createVerkaufAction,
@@ -117,7 +118,7 @@ export function VerkaufForm({
 	defaultStandId,
 	onSuccess,
 }: VerkaufFormProps) {
-	const { state, isPending, formProps } = useServerForm(
+	const { state, isPending, submit } = useServerForm(
 		verkauf ? updateVerkaufAction : createVerkaufAction,
 		initialState,
 		(state) => onSuccess?.(state),
@@ -125,6 +126,32 @@ export function VerkaufForm({
 	const [zeilen, setZeilen] = useState<Zeile[]>(() =>
 		zeilenAusVerkauf(verkauf),
 	);
+
+	// Journal des laufenden Speicherns: Wird die PWA während des Requests
+	// geschlossen (Home-Button), wiederholt der Speicher-Manager ihn beim
+	// nächsten Öffnen; der Server überspringt bereits gebuchte Verkäufe über
+	// den $schluessel (Idempotenz).
+	const schluesselRef = useRef<string | null>(null);
+
+	/** Journal-Eintrag nach jedem abgeschlossenen Request wieder entfernen. */
+	useEffect(() => {
+		const abgeschlossen =
+			state.success || state.message || state.errors !== undefined;
+		if (abgeschlossen && schluesselRef.current) {
+			eintragEntfernen(schluesselRef.current);
+		}
+	}, [state]);
+
+	function absenden(event: React.FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		const formData = new FormData(event.currentTarget);
+		schluesselRef.current = journalieren(formData, {
+			entity: "verkauf",
+			art: verkauf ? "update" : "create",
+			label: "Verkauf",
+		});
+		submit(formData);
+	}
 
 	function aendern(key: string, werte: Partial<Zeile>) {
 		setZeilen((alt) =>
@@ -143,7 +170,7 @@ export function VerkaufForm({
 	const summe = preisGesamt(positionen);
 
 	return (
-		<form {...formProps} className="flex flex-col gap-4">
+		<form onSubmit={absenden} className="flex flex-col gap-4">
 			<input type="hidden" name="saison_id" value={saisonId} />
 			{verkauf && <input type="hidden" name="id" defaultValue={verkauf.id} />}
 			<input

@@ -7,6 +7,7 @@ import {
 } from "@/lib/data/produkt";
 import {
 	produktCreateSchema,
+	produktFormInput,
 	produktInsertSchema,
 	produktUpdateSchema,
 } from "@/lib/schemas/produkt";
@@ -25,13 +26,7 @@ const {
 	insertSchema: produktInsertSchema,
 	createSchema: produktCreateSchema,
 	updateSchema: produktUpdateSchema,
-	mapInput: (formData) => ({
-		art: formData.get("art"),
-		bezeichnung: formData.get("bezeichnung"),
-		// Rohe Strings; z.coerce im Schema parst (leeres Feld -> Feldfehler).
-		von_cm: formData.get("von_cm"),
-		bis_cm: formData.get("bis_cm"),
-	}),
+	mapInput: produktFormInput,
 	create: createProdukt,
 	update: updateProdukt,
 	remove: deleteProdukt,

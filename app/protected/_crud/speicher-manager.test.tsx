@@ -1,0 +1,246 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	eintragEntfernen,
+	eintragHinzufuegen,
+	journalLesen,
+} from "./anfrage-journal";
+import {
+	SpeicherFeedback,
+	speichereAsync,
+	useSpeicherStore,
+} from "./speicher-manager";
+
+vi.mock("../kunden/actions", () => ({
+	createKundeAction: vi.fn().mockResolvedValue({ success: true }),
+	updateKundeAction: vi.fn(),
+	deleteKundeAction: vi.fn(),
+}));
+
+import { createKundeAction } from "../kunden/actions";
+import { wiederholeAnfrageAction } from "./wiederholen";
+
+function storeLeeren() {
+	localStorage.clear();
+	useSpeicherStore.setState({ eintraege: [] });
+}
+
+describe("Anfrage-Journal (localStorage)", () => {
+	beforeEach(storeLeeren);
+
+	it("verwaltet Einträge im Round-Trip", () => {
+		eintragHinzufuegen({
+			schluessel: "a",
+			entity: "kunde",
+			art: "create",
+			label: "Kunde",
+			felder: { name: "Alpha" },
+		});
+		eintragHinzufuegen({
+			schluessel: "b",
+			entity: "produkt",
+			art: "update",
+			label: "Produkt",
+			felder: { name: "Beta" },
+		});
+		expect(journalLesen()).toHaveLength(2);
+
+		eintragEntfernen("a");
+		expect(journalLesen().map((eintrag) => eintrag.schluessel)).toEqual(["b"]);
+
+		eintragEntfernen("b");
+		expect(journalLesen()).toHaveLength(0);
+	});
+});
+
+describe("speichereAsync", () => {
+	beforeEach(storeLeeren);
+
+	it("journalt vor dem Absenden, übergibt $schluessel und räumt bei Erfolg ab", async () => {
+		const action = vi.fn().mockResolvedValue({ success: true });
+		const formData = new FormData();
+		formData.set("name", "Familie Huber");
+
+		await act(async () => {
+			await speichereAsync({
+				action,
+				formData,
+				entity: "kunde",
+				art: "create",
+				label: "Kunde",
+			});
+		});
+
+		expect(action).toHaveBeenCalledTimes(1);
+		const gesendet = action.mock.calls[0][1] as FormData;
+		expect(String(gesendet.get("$schluessel"))).toMatch(
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+		);
+		// Erfolg: Journal und Store aufgeräumt, Erfolg gemeldet.
+		expect(journalLesen()).toHaveLength(0);
+		const eintraege = useSpeicherStore.getState().eintraege;
+		expect(eintraege).toHaveLength(1);
+		expect(eintraege[0].status).toBe("erfolgt");
+		expect(eintraege[0].meldung).toBe("Kunde wurde angelegt.");
+	});
+
+	it("behält den Journal-Eintrag bei Netzwerkfehlern (Replay beim nächsten Öffnen)", async () => {
+		const action = vi.fn().mockRejectedValue(new Error("NetworkError"));
+
+		await act(async () => {
+			await speichereAsync({
+				action,
+				formData: new FormData(),
+				entity: "kunde",
+				art: "create",
+				label: "Kunde",
+			});
+		});
+
+		expect(journalLesen()).toHaveLength(1);
+		const eintraege = useSpeicherStore.getState().eintraege;
+		expect(eintraege[0].status).toBe("fehlgeschlagen");
+		expect(eintraege[0].nachricht).toBe("NetworkError");
+		expect(eintraege[0].endgueltig).toBeFalsy();
+	});
+
+	it("entfernt endgültige Validierungsfehler aus dem Journal", async () => {
+		const action = vi
+			.fn()
+			.mockResolvedValue({ errors: { name: ["Pflichtfeld"] } });
+
+		await act(async () => {
+			await speichereAsync({
+				action,
+				formData: new FormData(),
+				entity: "kunde",
+				art: "create",
+				label: "Kunde",
+			});
+		});
+
+		// Server-Validierung schlug fehl: erneuter Versuch mit denselben Daten
+		// bringt nichts -> kein Replay, aber Fehler im Dialog melden.
+		expect(journalLesen()).toHaveLength(0);
+		const eintraege = useSpeicherStore.getState().eintraege;
+		expect(eintraege[0].status).toBe("fehlgeschlagen");
+		expect(eintraege[0].endgueltig).toBe(true);
+	});
+
+	it("behält Serverfehler mit Meldung für den Retry im Journal", async () => {
+		const action = vi
+			.fn()
+			.mockResolvedValue({ message: "Keine Berechtigung." });
+
+		await act(async () => {
+			await speichereAsync({
+				action,
+				formData: new FormData(),
+				entity: "kunde",
+				art: "create",
+				label: "Kunde",
+			});
+		});
+
+		expect(journalLesen()).toHaveLength(1);
+		const eintraege = useSpeicherStore.getState().eintraege;
+		expect(eintraege[0].nachricht).toBe("Keine Berechtigung.");
+		expect(eintraege[0].endgueltig).toBeFalsy();
+	});
+});
+
+describe("SpeicherFeedback", () => {
+	beforeEach(storeLeeren);
+
+	it("bestätigt den Erfolg im Dialog und räumt mit OK ab", async () => {
+		render(<SpeicherFeedback />);
+		const action = vi.fn().mockResolvedValue({ success: true });
+
+		await act(async () => {
+			await speichereAsync({
+				action,
+				formData: new FormData(),
+				entity: "kunde",
+				art: "create",
+				label: "Kunde",
+			});
+		});
+
+		expect(
+			await screen.findByRole("heading", { name: "Gespeichert" }),
+		).toBeInTheDocument();
+		expect(screen.getByText("Kunde wurde angelegt.")).toBeInTheDocument();
+
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "OK" }));
+		});
+		expect(
+			screen.queryByRole("heading", { name: "Gespeichert" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("bietet bei Fehlern „Erneut versuchen“ und wiederholt den Request", async () => {
+		render(<SpeicherFeedback />);
+		const action = vi
+			.fn()
+			.mockResolvedValueOnce({ message: "Server nicht erreichbar." })
+			.mockResolvedValueOnce({ success: true });
+
+		await act(async () => {
+			await speichereAsync({
+				action,
+				formData: new FormData(),
+				entity: "kunde",
+				art: "create",
+				label: "Kunde",
+			});
+		});
+
+		expect(
+			await screen.findByRole("heading", { name: "Speichern fehlgeschlagen" }),
+		).toBeInTheDocument();
+		expect(screen.getByText(/Server nicht erreichbar\./)).toBeInTheDocument();
+
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+		});
+
+		expect(
+			await screen.findByRole("heading", { name: "Gespeichert" }),
+		).toBeInTheDocument();
+		expect(action).toHaveBeenCalledTimes(2);
+		// Nach dem erfolgreichen Retry ist auch das Journal leer.
+		expect(journalLesen()).toHaveLength(0);
+	});
+});
+
+describe("wiederholeAnfrageAction", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		storeLeeren();
+	});
+
+	it("ruft die registrierte Action mit den journaisten Feldern auf", async () => {
+		const state = await wiederholeAnfrageAction({
+			entity: "kunde",
+			art: "create",
+			felder: { name: "Familie Huber", $schluessel: "schluessel-1" },
+		});
+
+		expect(createKundeAction).toHaveBeenCalledTimes(1);
+		const formData = vi.mocked(createKundeAction).mock.calls[0][1] as FormData;
+		expect(formData.get("name")).toBe("Familie Huber");
+		expect(formData.get("$schluessel")).toBe("schluessel-1");
+		expect(state.success).toBe(true);
+	});
+
+	it("meldet unbekannte Entities statt zu werfen", async () => {
+		const state = await wiederholeAnfrageAction({
+			entity: "unbekannt",
+			art: "create",
+			felder: {},
+		});
+
+		expect(state.message).toBeDefined();
+	});
+});

@@ -1,0 +1,69 @@
+"use server";
+
+import { updateEinstellungenAction } from "../einstellungen/actions";
+import { createKundeAction, updateKundeAction } from "../kunden/actions";
+import {
+	createPreisempfehlungAction,
+	updatePreisempfehlungAction,
+} from "../preisempfehlungen/actions";
+import { createProduktAction, updateProduktAction } from "../produkte/actions";
+import { createProfilAction, updateProfilAction } from "../profile/actions";
+import {
+	createReservierungAction,
+	updateReservierungAction,
+} from "../reservierungen/actions";
+import { createSaisonAction, updateSaisonAction } from "../saisons/actions";
+import { createStandAction, updateStandAction } from "../staende/actions";
+import { createVerkaufAction, updateVerkaufAction } from "../verkaeufe/actions";
+import type { EntityFormState, FormAktion } from "./entity-actions";
+
+/**
+ * Registry der wiederholbaren Formular-Actions: Entity-Name (wie im lokalen
+ * Journal) → create/update. Löschen läuft über sichtbare Listen-Formulare und
+ * wird nicht journaliert.
+ */
+const AKTIONEN: Record<
+	string,
+	Partial<Record<"create" | "update", FormAktion>>
+> = {
+	kunde: { create: createKundeAction, update: updateKundeAction },
+	produkt: { create: createProduktAction, update: updateProduktAction },
+	stand: { create: createStandAction, update: updateStandAction },
+	saison: { create: createSaisonAction, update: updateSaisonAction },
+	preisempfehlung: {
+		create: createPreisempfehlungAction,
+		update: updatePreisempfehlungAction,
+	},
+	profil: { create: createProfilAction, update: updateProfilAction },
+	einstellungen: { update: updateEinstellungenAction },
+	reservierung: {
+		create: createReservierungAction,
+		update: updateReservierungAction,
+	},
+	verkauf: { create: createVerkaufAction, update: updateVerkaufAction },
+};
+
+/**
+ * Wiederholt einen journaisten Formular-Request nach einem App-(Re)Start.
+ * Die aufgerufene Action validiert selbst und beansprucht den $schluessel:
+ * Hat der Server den Write bereits ausgeführt (die Antwort ging z. B. beim
+ * Schließen der PWA verloren), kehrt sie als Erfolg zurück, ohne zu
+ * duplizieren.
+ */
+export async function wiederholeAnfrageAction(eintrag: {
+	entity: string;
+	art: "create" | "update";
+	felder: Record<string, string>;
+}): Promise<EntityFormState> {
+	const aktion = AKTIONEN[eintrag.entity]?.[eintrag.art];
+	if (!aktion) {
+		return { message: "Anfrage konnte nicht wiederholt werden." };
+	}
+
+	const formData = new FormData();
+	for (const [name, wert] of Object.entries(eintrag.felder)) {
+		formData.append(name, wert);
+	}
+
+	return aktion({}, formData);
+}

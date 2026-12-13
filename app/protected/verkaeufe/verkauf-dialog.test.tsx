@@ -1,9 +1,33 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactElement, ReactNode } from "react";
+import { cloneElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { createVerkaufAction, createReservierungAction } = vi.hoisted(() => ({
 	createVerkaufAction: vi.fn(),
 	createReservierungAction: vi.fn(),
+}));
+
+vi.mock("@/components/ui/popover", () => ({
+	Popover: ({ children }: { children: ReactNode }) => <>{children}</>,
+	PopoverTrigger: ({
+		render,
+		children,
+	}: {
+		render: ReactElement;
+		children: ReactNode;
+	}) => cloneElement(render, {}, children),
+	PopoverContent: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+vi.mock("@/components/ui/calendar", () => ({
+	Calendar: ({ onSelect }: { onSelect: (value: Date | undefined) => void }) => (
+		<button
+			type="button"
+			onClick={() => onSelect(new Date(Date.now() + 10 * 86400000))}
+		>
+			Pick date
+		</button>
+	),
 }));
 
 vi.mock("@/components/ui/select", async () =>
@@ -190,6 +214,9 @@ describe("VerkaufDialog", () => {
 		fireEvent.change(screen.getByLabelText("Kunde"), {
 			target: { value: kundeId },
 		});
+		// Der Reservierungsschritt validiert clientseitig: ein gültiges
+		// (zukünftiges) Datum ist nötig, bevor die Action aufgerufen wird.
+		fireEvent.click(screen.getByRole("button", { name: "Pick date" }));
 		fireEvent.submit(
 			screen
 				.getByRole("button", { name: "Reservierung anlegen" })

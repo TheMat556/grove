@@ -1,35 +1,65 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("./actions", () => ({
-	createKundeAction: vi.fn().mockResolvedValue({
-		errors: { name: ["Name fehlt"] },
-	}),
-	updateKundeAction: vi.fn(),
+const { speichereAsync } = vi.hoisted(() => ({
+	speichereAsync: vi.fn(
+		(_options: { entity: string; art: string; formData: FormData }) =>
+			Promise.resolve(),
+	),
 }));
 
-import { createKundeAction } from "./actions";
+vi.mock("./actions", () => ({
+	createKundeAction: vi.fn(),
+	updateKundeAction: vi.fn(),
+}));
+// KundeForm speichert asynchron: Der Speicher-Manager ist hier gemockt, das
+// geprüfte FormData geht direkt an ihn.
+vi.mock("../_crud/speicher-manager", () => ({ speichereAsync }));
+
 import { KundeForm } from "./kunde-form";
 
+function absenden() {
+	fireEvent.submit(
+		screen.getByRole("button", { name: "Kunde anlegen" }).closest("form")!,
+	);
+}
+
 describe("KundeForm", () => {
-	it("behält getippte Werte und sendet sie, wenn die Validierung fehlschlägt", async () => {
+	it("zeigt lokale Prüffehler, behält getippte Werte und speichert nicht", () => {
 		render(<KundeForm mode="create" />);
 
 		const plz = screen.getByLabelText("PLZ") as HTMLInputElement;
 		fireEvent.change(plz, { target: { value: "3100" } });
-		fireEvent.submit(
-			screen.getByRole("button", { name: "Kunde anlegen" }).closest("form")!,
-		);
+		absenden();
 
-		await waitFor(() => {
-			expect(screen.getByText("Name fehlt")).toBeInTheDocument();
-		});
-
-		// Der Action muss dieselben Werte erreichen, die im Formular stehen.
-		const formData = vi.mocked(createKundeAction).mock.calls[0][1] as FormData;
-		expect(formData.get("plz")).toBe("3100");
-
+		expect(screen.getByText("Name ist erforderlich.")).toBeInTheDocument();
 		expect(plz.value).toBe("3100");
+		expect(speichereAsync).not.toHaveBeenCalled();
+	});
+
+	it("speichert gültige Eingaben asynchron mit denselben Werten", () => {
+		render(<KundeForm mode="create" />);
+
+		fireEvent.change(screen.getByLabelText("Name"), {
+			target: { value: "Familie Huber" },
+		});
+		fireEvent.change(screen.getByLabelText("Telefon"), {
+			target: { value: "+43 664 1234567" },
+		});
+		const plz = screen.getByLabelText("PLZ") as HTMLInputElement;
+		fireEvent.change(plz, { target: { value: "3100" } });
+		fireEvent.change(screen.getByLabelText("Adresse"), {
+			target: { value: "Hauptplatz 1" },
+		});
+		absenden();
+
+		expect(speichereAsync).toHaveBeenCalledTimes(1);
+		const options = vi.mocked(speichereAsync).mock.calls[0][0];
+		expect(options.entity).toBe("kunde");
+		expect(options.art).toBe("create");
+		// Der Speicherung müssen dieselben Werte erreichen, die im Formular stehen.
+		expect(options.formData.get("plz")).toBe("3100");
+		expect(options.formData.get("name")).toBe("Familie Huber");
 	});
 
 	it("validiert Felder direkt beim Tippen", () => {

@@ -1,7 +1,7 @@
 "use server";
 
 import { createKunde, deleteKunde, updateKunde } from "@/lib/data/kunde";
-import { kundeInsertSchema } from "@/lib/schemas/kunde";
+import { kundeFormInput, kundeInsertSchema } from "@/lib/schemas/kunde";
 import {
 	createEntityActions,
 	type EntityFormState,
@@ -12,24 +12,13 @@ export type KundeFormState = EntityFormState & {
 	kunde?: { id: string; name: string };
 };
 
-/** FormData → Eingabeobjekt für Anlegen und Bearbeiten. */
-function kundeInput(formData: FormData) {
-	return {
-		name: formData.get("name"),
-		telefon: formData.get("telefon"),
-		plz: formData.get("plz"),
-		adresse: formData.get("adresse"),
-		ist_firma: formData.get("ist_firma") === "on",
-	};
-}
-
 const {
 	createAction: createKundeAction,
 	updateAction: updateKundeAction,
 	deleteAction: deleteKundeAction,
 } = createEntityActions({
 	insertSchema: kundeInsertSchema,
-	mapInput: kundeInput,
+	mapInput: kundeFormInput,
 	create: createKunde,
 	// Den angelegten Kunden im Erfolgs-Zustand melden – für die Inline-Anlage
 	// aus einem Reservierungsformular (Auswahl übernehmen statt Seite wechseln).

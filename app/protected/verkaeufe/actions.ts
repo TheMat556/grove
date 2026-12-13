@@ -1,6 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import {
+	beansprucheOderSkip,
+	freigebenAnfrage,
+} from "@/lib/data/anfrage-journal";
 import { assertDarfAendern } from "@/lib/data/session";
 import {
 	createVerkaufMitPositionen,
@@ -71,6 +75,13 @@ async function createVerkaufAction(
 	const parsed = parseVerkaufForm(formData);
 	if (!parsed.ok) return parsed.state;
 
+	// Replay-Schutz: wurde dieser Verkauf (gleicher $schluessel) schon
+	// gebucht, z. B. weil die PWA mitten im Speichern geschlossen und der
+	// Request beim nächsten Öffnen wiederholt wurde -> nicht doppelt speichern.
+	if (!(await beansprucheOderSkip(formData))) {
+		return { success: true };
+	}
+
 	const { positionen, ...kopf } = parsed.data;
 
 	try {
@@ -82,6 +93,7 @@ async function createVerkaufAction(
 		revalidatePath("/protected/verkaeufe");
 		return { success: true, verkauf, positionen };
 	} catch (e) {
+		await freigebenAnfrage(formData);
 		return {
 			message:
 				e instanceof Error
@@ -102,6 +114,11 @@ async function updateVerkaufAction(
 	const parsed = parseVerkaufForm(formData);
 	if (!parsed.ok) return parsed.state;
 
+	// Replay-Schutz wie beim Anlegen.
+	if (!(await beansprucheOderSkip(formData))) {
+		return { success: true };
+	}
+
 	const { positionen, ...kopf } = parsed.data;
 
 	let verkauf: Tables<"tb_verkauf">;
@@ -109,6 +126,7 @@ async function updateVerkaufAction(
 		await assertDarfAendern();
 		verkauf = await updateVerkaufMitPositionen(id.data, kopf, positionen);
 	} catch (e) {
+		await freigebenAnfrage(formData);
 		return {
 			message:
 				e instanceof Error

@@ -12,7 +12,12 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { PRODUKT_ARTEN } from "@/lib/schemas/produkt";
+import {
+	PRODUKT_ARTEN,
+	produktCreateSchema,
+	produktFormInput,
+} from "@/lib/schemas/produkt";
+import { pruefeMit } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createProduktAction,
@@ -38,12 +43,18 @@ type ProduktFormProps = {
 	onSuccess?: () => void;
 };
 
-/** Formular für ein Produkt; meldet Erfolg an den umgebenden Dialog. */
+/** Formular für ein Produkt; speichert asynchron (Dialog schließt sofort). */
 export function ProduktForm({ mode, produkt, onSuccess }: ProduktFormProps) {
 	const { state, isPending, formProps } = useServerForm(
 		mode === "create" ? createProduktAction : updateProduktAction,
 		initialState,
 		onSuccess,
+		{
+			entity: "produkt",
+			art: mode === "create" ? "create" : "update",
+			label: "Produkt",
+			pruefen: pruefeMit(produktCreateSchema, produktFormInput),
+		},
 	);
 
 	return (

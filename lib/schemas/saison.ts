@@ -46,3 +46,12 @@ export const saisonUpdateSchema = saisonInsertSchema
 
 export type Saison = z.infer<typeof saisonSchema>;
 export type SaisonInsert = z.infer<typeof saisonInsertSchema>;
+
+/** FormData → Eingabeobjekt; Client und Server teilen sich dieses Mapping. */
+export function saisonFormInput(formData: FormData) {
+	return {
+		name: formData.get("name"),
+		start_datum: formData.get("start_datum"),
+		end_datum: formData.get("end_datum"),
+	};
+}
