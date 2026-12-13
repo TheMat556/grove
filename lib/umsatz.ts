@@ -132,12 +132,14 @@ function tageZwischen(von: string, bis: string): string[] {
 /** Höchstens so viele Kalendertage füllt die Statistik lückenlos auf. */
 const MAX_STATISTIK_TAGE = 366;
 
+const TAG_MS = 86_400_000;
+
 /**
  * Tageswerte der Statistik-Karte: verkaufte Bäume und Umsatz je Kalendertag,
  * chronologisch und inklusive Tagen ohne Verkauf (Nullwerte). Ohne feste
  * Startgrenze (gesamte Saison) beginnt die Reihe am ersten Verkaufstag und
- * reicht bis heute. Sehr große freie Zeiträume bleiben auf Verkaufstage
- * beschränkt, damit die Reihe endlich bleibt.
+ * reicht bis heute. Zu große Zeiträume werden vor dem Materialisieren der Tage
+ * auf die letzten MAX_STATISTIK_TAGE begrenzt; die Reihe bleibt lückenlos.
  */
 export function taeglicheStatistik(
 	verkaeufe: StatistikVerkauf[],
@@ -161,14 +163,16 @@ export function taeglicheStatistik(
 	const verkaufstage = [...proTag.values()].sort((a, b) =>
 		a.datum.localeCompare(b.datum),
 	);
-	const tage = tageZwischen(
-		von ?? verkaufstage[0]?.datum ?? heute,
-		bis ?? heute,
-	);
+	const start = von ?? verkaufstage[0]?.datum ?? heute;
+	const ende = bis ?? heute;
+	const fruehesterStart = new Date(
+		new Date(`${ende}T00:00:00Z`).getTime() - (MAX_STATISTIK_TAGE - 1) * TAG_MS,
+	)
+		.toISOString()
+		.slice(0, 10);
 
-	if (tage.length > MAX_STATISTIK_TAGE) return verkaufstage;
-
-	return tage.map(
-		(datum) => proTag.get(datum) ?? { datum, baeume: 0, umsatz: 0 },
-	);
+	return tageZwischen(
+		start < fruehesterStart ? fruehesterStart : start,
+		ende,
+	).map((datum) => proTag.get(datum) ?? { datum, baeume: 0, umsatz: 0 });
 }

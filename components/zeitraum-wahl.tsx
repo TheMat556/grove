@@ -75,6 +75,16 @@ export function ZeitraumWahl({
 		setOffen(false);
 	};
 
+	const oeffne = (naechsterOffen: boolean) => {
+		// Beim Öffnen die Felder auf den gültigen Bereich setzen, damit
+		// abgebrochene Eingaben beim nächsten Bearbeiten nicht wieder auftauchen.
+		if (naechsterOffen && bereich) {
+			setVon(bereich.von);
+			setBis(bereich.bis);
+		}
+		setOffen(naechsterOffen);
+	};
+
 	return (
 		<div className="flex flex-wrap items-center justify-end gap-2">
 			<Select
@@ -95,7 +105,7 @@ export function ZeitraumWahl({
 			</Select>
 
 			{bereich && (
-				<Popover open={offen} onOpenChange={setOffen}>
+				<Popover open={offen} onOpenChange={oeffne}>
 					<PopoverTrigger
 						render={
 							<Button

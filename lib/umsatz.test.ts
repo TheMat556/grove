@@ -129,4 +129,20 @@ describe("taeglicheStatistik", () => {
 		});
 		expect(tage.at(-1)?.datum).toBe("2026-11-27");
 	});
+
+	it("begrenzt zu große Zeiträume, ohne Nulltage zu verlieren", () => {
+		const tage = taeglicheStatistik(
+			statistik,
+			{ von: "2020-01-01", bis: "2026-11-27" },
+			jetzt,
+		);
+
+		expect(tage).toHaveLength(366);
+		expect(tage[0]).toEqual({ datum: "2025-11-27", baeume: 0, umsatz: 0 });
+		expect(tage.at(-1)).toEqual({
+			datum: "2026-11-27",
+			baeume: 2,
+			umsatz: 100,
+		});
+	});
 });

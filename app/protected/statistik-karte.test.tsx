@@ -10,7 +10,10 @@ vi.mock("@/components/ui/select", async () =>
 import { StatistikKarte } from "./statistik-karte";
 
 const heute = toIsoDate(new Date());
-const vorZehnTagen = toIsoDate(new Date(Date.now() - 10 * 86_400_000));
+// Kalendertage, keine 24h-Offsets: sonst verschiebt die Zeitumstellung den Tag.
+const zehnTageFrueher = new Date(`${heute}T00:00:00Z`);
+zehnTageFrueher.setUTCDate(zehnTageFrueher.getUTCDate() - 10);
+const vorZehnTagen = toIsoDate(zehnTageFrueher);
 
 const verkaeufe: StatistikVerkauf[] = [
 	{ verkauft_am: `${heute}T10:00:00Z`, preis_gesamt: 100, baeume: 2 },
