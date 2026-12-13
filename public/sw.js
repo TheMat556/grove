@@ -57,7 +57,7 @@ self.addEventListener("fetch", (event) => {
 	}
 
 	if (request.mode === "navigate" && url.pathname.startsWith("/protected")) {
-		event.respondWith(staleWhileRevalidate(request, SEITEN));
+		event.respondWith(staleWhileRevalidate(event, request, SEITEN));
 	}
 });
 
@@ -68,29 +68,38 @@ async function cacheFirst(request, cacheName) {
 
 	const antwort = await fetch(request);
 	if (antwort.ok) {
-		cache.put(request, antwort.clone());
+		// Ein Cache-Fehler (z. B. voller Speicher) darf die erfolgreiche
+		// Netzwerk-Antwort nicht verwerfen.
+		await cache.put(request, antwort.clone()).catch(() => {});
 	}
 	return antwort;
 }
 
-async function staleWhileRevalidate(request, cacheName) {
+async function staleWhileRevalidate(event, request, cacheName) {
 	const cache = await caches.open(cacheName);
 	const treffer = await cache.match(request);
 
 	// Unabhängig vom Cache-Treffer im Hintergrund aktualisieren; bei einem
-	// Netzwerkfehler bleibt der alte Stand einfach stehen.
-	const aktualisieren = fetch(request)
-		.then(async (antwort) => {
-			if (antwort.ok) {
+	// Netzwerkfehler bleibt der alte Stand einfach stehen. Cache-Schreibfehler
+	// werden getrennt behandelt: Die frische Antwort zählt trotzdem.
+	const aktualisieren = (async () => {
+		const antwort = await fetch(request);
+		if (antwort.ok) {
+			try {
 				await cache.put(request, antwort.clone());
 				await begrenzen(cache);
+			} catch {
+				// Cache voll/gesperrt: Antwort trotzdem ausliefern.
 			}
-			return antwort;
-		})
-		.catch(() => null);
+		}
+		return antwort;
+	})().catch(() => null);
 
 	if (treffer) {
-		await aktualisieren.catch(() => null);
+		// Sofort aus dem Cache antworten; die Revalidierung darf die Antwort
+		// nicht blockieren (sonst wäre es kein stale-while-revalidate). Der
+		// Lebenszyklus des Fetch-Events hält den Lauf am Leben.
+		event.waitUntil(aktualisieren);
 		return treffer;
 	}
 

@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import {
-	beansprucheOderSkip,
+	anfrageAbschliessen,
+	beansprucheAnfrage,
+	beanspruchungsAntwort,
 	freigebenAnfrage,
 } from "@/lib/data/anfrage-journal";
 import { updateEinstellungen } from "@/lib/data/einstellungen";
@@ -28,10 +30,12 @@ export async function updateEinstellungenAction(
 		};
 	}
 
-	// Replay-Schutz: bereits ausgeführte Speicherungen überspringen.
-	if (!(await beansprucheOderSkip(formData))) {
-		return { success: true };
-	}
+	// Replay-Schutz: abgeschlossene Speicherungen als Erfolg melden, offene
+	// Beanspruchung als Warten.
+	const beanspruchung = beanspruchungsAntwort(
+		await beansprucheAnfrage(formData),
+	);
+	if (beanspruchung) return beanspruchung;
 
 	try {
 		// Anmeldung prüfen, zusätzlich zum Proxy – wie bei den CRUD-Actions.
@@ -47,6 +51,7 @@ export async function updateEinstellungenAction(
 		};
 	}
 
+	await anfrageAbschliessen(formData);
 	revalidatePath("/protected/einstellungen");
 	// Das Dashboard zeigt die SMS-Konfiguration als Hinweis an.
 	revalidatePath("/protected");

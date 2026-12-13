@@ -7,6 +7,11 @@
  * am $schluessel bereits ausgeführte Writes und überspringt sie
  * (Idempotenz, siehe lib/data/anfrage-journal.ts).
  *
+ * Jeder Eintrag liegt unter einem eigenen Schlüssel: Zwei Tabs, die
+ * gleichzeitig speichern, überschreiben sich so nicht gegenseitig (ein
+ * gemeinsames JSON-Array würde beim Lesen-Ändern-Schreiben Einträge
+ * verlieren).
+ *
  * Reines Browser-Modul: nur aus Client-Komponenten verwenden.
  */
 export type AnfrageArt = "create" | "update";
@@ -21,53 +26,103 @@ export type JournalEintrag = {
 	label: string;
 	/** Formularfelder inkl. $schluessel für die Wiederholung. */
 	felder: Record<string, string>;
+	/** Konto, das den Request gestellt hat: fremde Einträge werden nicht wiederholt. */
+	benutzer?: string;
 };
 
-const SPEICHERORT = "grove:anfrage-journal";
+const PRAEFIX = "grove:anfrage-journal:";
+/** Altes Format (ein JSON-Array); wird beim Lesen einmalig umgeschrieben. */
+const ALT = "grove:anfrage-journal";
+
+/**
+ * Konto des angemeldeten Benutzers, gesetzt vom Speicher-Manager im
+ * geschützten Layout. Neue Einträge werden damit gestempelt, damit ein
+ * späterer Replay nicht unter fremder Anmeldung schreibt.
+ */
+let aktuellerBenutzer: string | null = null;
+
+export function journalBenutzerSetzen(benutzerId: string | null): void {
+	aktuellerBenutzer = benutzerId;
+}
 
 /**
  * Erzeugt den Idempotenz-Schlüssel für einen Submit, setzt ihn als
  * $schluessel ins FormData und journalisiert den Request vor dem
- * Absenden. Liefert den Schlüssel zurück, z. B. für die Entfernung nach
- * Abschluss (siehe Speicher-Manager und verkauf-form).
+ * Absenden. `dauerhaft: false` heißt: Der Speicher ist voll oder gesperrt –
+ * der Aufrufer darf dann nicht so tun, als sei der Request replaybar.
  */
 export function journalieren(
 	formData: FormData,
 	meta: { entity: string; art: AnfrageArt; label: string },
-): string {
+): { schluessel: string; dauerhaft: boolean } {
 	const schluessel = crypto.randomUUID();
 	formData.set("$schluessel", schluessel);
 	const felder = Object.fromEntries(formData) as Record<string, string>;
-	eintragHinzufuegen({ schluessel, ...meta, felder });
-	return schluessel;
+	const dauerhaft = eintragSchreiben({
+		schluessel,
+		...meta,
+		felder,
+		benutzer: aktuellerBenutzer ?? undefined,
+	});
+	return { schluessel, dauerhaft };
 }
 
 export function journalLesen(): JournalEintrag[] {
+	const eintraege: JournalEintrag[] = [];
 	try {
-		const roh = localStorage.getItem(SPEICHERORT);
-		return roh ? (JSON.parse(roh) as JournalEintrag[]) : [];
+		altesFormatUebernehmen();
+		for (let i = 0; i < localStorage.length; i++) {
+			const name = localStorage.key(i);
+			if (!name?.startsWith(PRAEFIX)) continue;
+			const roh = localStorage.getItem(name);
+			if (roh) eintraege.push(JSON.parse(roh) as JournalEintrag);
+		}
 	} catch {
-		return [];
+		// Gesperrter Speicher oder kaputter Eintrag: was lesbar ist, zählt.
 	}
+	return eintraege;
 }
 
-export function eintragHinzufuegen(eintrag: JournalEintrag): void {
-	const eintraege = journalLesen();
-	eintraege.push(eintrag);
-	schreiben(eintraege);
+/** true = dauerhaft gespeichert (Replay nach App-Neustart möglich). */
+export function eintragHinzufuegen(eintrag: JournalEintrag): boolean {
+	return eintragSchreiben(eintrag);
 }
 
 export function eintragEntfernen(schluessel: string): void {
-	schreiben(
-		journalLesen().filter((eintrag) => eintrag.schluessel !== schluessel),
-	);
+	try {
+		localStorage.removeItem(PRAEFIX + schluessel);
+	} catch {
+		// Gesperrter Speicher: nichts zu entfernen.
+	}
 }
 
-function schreiben(eintraege: JournalEintrag[]): void {
+function eintragSchreiben(eintrag: JournalEintrag): boolean {
 	try {
-		localStorage.setItem(SPEICHERORT, JSON.stringify(eintraege));
+		localStorage.setItem(PRAEFIX + eintrag.schluessel, JSON.stringify(eintrag));
+		return true;
 	} catch {
 		// Voller/gesperrter Speicher: ohne Journal weiterarbeiten – dann fehlt
 		// nur der Replay-Schutz nach einem App-Neustart.
+		return false;
+	}
+}
+
+/** Einmalig: Einträge des alten Array-Formats auf Einzel-Schlüssel heben. */
+function altesFormatUebernehmen(): void {
+	const roh = localStorage.getItem(ALT);
+	if (roh === null) return;
+
+	let alt: JournalEintrag[];
+	try {
+		alt = JSON.parse(roh) as JournalEintrag[];
+	} catch {
+		localStorage.removeItem(ALT);
+		return;
+	}
+
+	// Erst löschen, wenn jeder Eintrag dauerhaft liegt – sonst ginge beim
+	// Umschreiben ein offener Request verloren.
+	if (alt.every((eintrag) => eintragSchreiben(eintrag))) {
+		localStorage.removeItem(ALT);
 	}
 }

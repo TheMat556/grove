@@ -20,6 +20,11 @@ if (typeof globalThis.localStorage === "undefined") {
 				void speicher.set(schluessel, String(wert)),
 			removeItem: (schluessel: string) => void speicher.delete(schluessel),
 			clear: () => void speicher.clear(),
+			// Das Journal findet seine Einträge über length/key().
+			key: (index: number) => Array.from(speicher.keys())[index] ?? null,
+			get length() {
+				return speicher.size;
+			},
 		},
 	});
 }

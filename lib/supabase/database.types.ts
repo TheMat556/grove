@@ -85,14 +85,17 @@ export type Database = {
 			};
 			tb_anfrage_journal: {
 				Row: {
+					abgeschlossen: boolean;
 					erstellt_am: string;
 					schluessel: string;
 				};
 				Insert: {
+					abgeschlossen?: boolean;
 					erstellt_am?: string;
 					schluessel: string;
 				};
 				Update: {
+					abgeschlossen?: boolean;
 					erstellt_am?: string;
 					schluessel?: string;
 				};

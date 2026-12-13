@@ -14,6 +14,7 @@ import {
 import {
 	type AnfrageArt,
 	eintragEntfernen,
+	journalBenutzerSetzen,
 	journalieren,
 	journalLesen,
 } from "./anfrage-journal";
@@ -82,11 +83,36 @@ export const useSpeicherStore = create<{
 const laeufe = new Map<string, () => Promise<EntityFormState>>();
 
 /**
+ * Reihenfolge je Datensatz: Zwei schnelle Änderungen am selben Datensatz
+ * dürfen sich nicht überholen, sonst überschreibt der ältere Snapshot den
+ * neueren. Jeder Lauf desselben Ziels wartet auf den vorherigen.
+ */
+const warteschlange = new Map<string, Promise<unknown>>();
+
+function nacheinander<T>(ziel: string, lauf: () => Promise<T>): Promise<T> {
+	const vorher = warteschlange.get(ziel) ?? Promise.resolve();
+	const ergebnis = vorher.then(lauf, lauf);
+	const ende = ergebnis.then(
+		() => undefined,
+		() => undefined,
+	);
+	warteschlange.set(ziel, ende);
+	void ende.then(() => {
+		if (warteschlange.get(ziel) === ende) warteschlange.delete(ziel);
+	});
+	return ergebnis;
+}
+
+/**
  * Speichert ein (client-seitig bereits geprüftes) Formular im Hintergrund:
  * Der Request wird vor dem Absenden journaliert, damit ein Abbruch (PWA wird
  * geschlossen) beim nächsten Öffnen wiederholt werden kann – der Server
  * überspringt bereits ausgeführte Writes über den $schluessel. Das Ergebnis
  * meldet der <SpeicherFeedback/>-Dialog (im geschützten Layout gemountet).
+ *
+ * `schluessel`: bereits vom Aufrufer journaliert (useServerForm macht das,
+ * damit der Dialog erst nach dauerhaftem Eintrag schließt). Ohne Angabe wird
+ * hier journaliert; dann ist der Eintrag ggf. nicht dauerhaft.
  */
 export async function speichereAsync(options: {
 	action: FormAktion;
@@ -94,11 +120,19 @@ export async function speichereAsync(options: {
 	entity: string;
 	art: AnfrageArt;
 	label: string;
+	schluessel?: string;
 }): Promise<void> {
 	const { action, formData, entity, art, label } = options;
-	const schluessel = journalieren(formData, { entity, art, label });
+	const schluessel =
+		options.schluessel ??
+		journalieren(formData, { entity, art, label }).schluessel;
 
-	laeufe.set(schluessel, () => action({}, formData));
+	const id = formData.get("id");
+	laeufe.set(schluessel, () =>
+		nacheinander(`${entity}:${typeof id === "string" ? id : schluessel}`, () =>
+			action({}, formData),
+		),
+	);
 	useSpeicherStore.getState().hinzufuegen({
 		schluessel,
 		meldung: erfolgsMeldung(label, art),
@@ -181,12 +215,19 @@ function verwerfen(schluessel: string): void {
  * Journal wiederholt – die PWA schließt damit auch beim vorherigen Schließen
  * begonnene Speicherungen ab.
  */
-export function SpeicherFeedback() {
+export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 	const eintraege = useSpeicherStore((state) => state.eintraege);
 
 	useEffect(() => {
-		void ausstehendeWiederholen();
-	}, []);
+		// Einträge und Läufe gehören zum angemeldeten Konto: Bei einem Wechsel
+		// wird der In-Memory-Zustand verworfen, statt fremde Requests unter
+		// dieser Anmeldung weiterzuschicken.
+		journalBenutzerSetzen(benutzerId ?? null);
+		laeufe.clear();
+		useSpeicherStore.setState({ eintraege: [] });
+		void ausstehendeWiederholen(benutzerId);
+		return () => journalBenutzerSetzen(null);
+	}, [benutzerId]);
 
 	const laufende = eintraege.some((eintrag) => eintrag.status === "laeuft");
 	const erfolgte = eintraege.filter((eintrag) => eintrag.status === "erfolgt");
@@ -306,19 +347,25 @@ export function SpeicherFeedback() {
 	);
 }
 
-/** Einmal pro App-Start: abgebrochene Requests wiederholen (Replay). */
-let replayGestartet = false;
+/**
+ * Einmal pro Konto und App-Start: abgebrochene Requests wiederholen (Replay).
+ * Die kurze Sperre verhindert den Doppellauf durch den StrictMode-Doppel-Mount,
+ * blockiert aber keinen echten Neustart oder Kontowechsel.
+ */
+const wiederholtUm = new Map<string, number>();
+const REPLAY_SPERRE_MS = 5000;
 
-async function ausstehendeWiederholen(): Promise<void> {
-	// Läuft in dieser Sitzung schon (React-StrictMode-Doppel-Mount) oder es
-	// gibt nichts nachzuholen.
-	if (replayGestartet) return;
-	const ausstehend = journalLesen();
-	if (ausstehend.length === 0) {
-		replayGestartet = true;
-		return;
-	}
-	replayGestartet = true;
+async function ausstehendeWiederholen(benutzerId?: string): Promise<void> {
+	const konto = benutzerId ?? "";
+	if (Date.now() - (wiederholtUm.get(konto) ?? 0) < REPLAY_SPERRE_MS) return;
+	wiederholtUm.set(konto, Date.now());
+
+	// Fremde Einträge nicht unter dieser Anmeldung schreiben: Sie bleiben
+	// liegen, bis sich das ursprüngliche Konto wieder anmeldet.
+	const ausstehend = journalLesen().filter(
+		(eintrag) =>
+			!eintrag.benutzer || !benutzerId || eintrag.benutzer === benutzerId,
+	);
 
 	for (const eintrag of ausstehend) {
 		// Requests, die gerade in dieser Sitzung laufen, nicht antasten – der

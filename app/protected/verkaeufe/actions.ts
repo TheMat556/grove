@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import {
-	beansprucheOderSkip,
+	anfrageAbschliessen,
+	beansprucheAnfrage,
+	beanspruchungsAntwort,
 	freigebenAnfrage,
 } from "@/lib/data/anfrage-journal";
 import { assertDarfAendern } from "@/lib/data/session";
@@ -78,9 +80,10 @@ async function createVerkaufAction(
 	// Replay-Schutz: wurde dieser Verkauf (gleicher $schluessel) schon
 	// gebucht, z. B. weil die PWA mitten im Speichern geschlossen und der
 	// Request beim nächsten Öffnen wiederholt wurde -> nicht doppelt speichern.
-	if (!(await beansprucheOderSkip(formData))) {
-		return { success: true };
-	}
+	const beanspruchung = beanspruchungsAntwort(
+		await beansprucheAnfrage(formData),
+	);
+	if (beanspruchung) return beanspruchung;
 
 	const { positionen, ...kopf } = parsed.data;
 
@@ -90,6 +93,7 @@ async function createVerkaufAction(
 			{ ...kopf, reservierung_id: null, preis_gesamt: preisGesamt(positionen) },
 			positionen,
 		);
+		await anfrageAbschliessen(formData);
 		revalidatePath("/protected/verkaeufe");
 		return { success: true, verkauf, positionen };
 	} catch (e) {
@@ -115,9 +119,10 @@ async function updateVerkaufAction(
 	if (!parsed.ok) return parsed.state;
 
 	// Replay-Schutz wie beim Anlegen.
-	if (!(await beansprucheOderSkip(formData))) {
-		return { success: true };
-	}
+	const beanspruchung = beanspruchungsAntwort(
+		await beansprucheAnfrage(formData),
+	);
+	if (beanspruchung) return beanspruchung;
 
 	const { positionen, ...kopf } = parsed.data;
 
@@ -135,6 +140,7 @@ async function updateVerkaufAction(
 		};
 	}
 
+	await anfrageAbschliessen(formData);
 	revalidatePath("/protected/verkaeufe");
 	return { success: true, verkauf, positionen };
 }

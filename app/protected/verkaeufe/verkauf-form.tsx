@@ -149,7 +149,7 @@ export function VerkaufForm({
 			entity: "verkauf",
 			art: verkauf ? "update" : "create",
 			label: "Verkauf",
-		});
+		}).schluessel;
 		submit(formData);
 	}
 

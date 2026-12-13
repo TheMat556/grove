@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
-	beansprucheOderSkip,
+	anfrageAbschliessen,
+	beansprucheAnfrage,
+	beanspruchungsAntwort,
 	freigebenAnfrage,
 } from "@/lib/data/anfrage-journal";
 import { createKunde } from "@/lib/data/kunde";
@@ -42,6 +44,15 @@ async function createReservierungAction(
 	_prevState: ReservierungFormState,
 	formData: FormData,
 ): Promise<ReservierungFormState> {
+	// Replay-Schutz zuerst, vor der zeitabhängigen Validierung: Ist diese
+	// Reservierung bereits angelegt (Replay nach App-Neustart), muss sie als
+	// Erfolg zurückkommen – auch wenn das geplante Datum inzwischen in der
+	// Vergangenheit liegt und die Prüfung deshalb fehlschlagen würde.
+	const beanspruchung = beanspruchungsAntwort(
+		await beansprucheAnfrage(formData),
+	);
+	if (beanspruchung) return beanspruchung;
+
 	const verkaufId = uuidSchema.safeParse(formData.get("verkauf_id"));
 	// Inline-Panel „Neuer Kunde": ein Klick auf „Reservierung anlegen" legt den
 	// Kunden mit an, statt erst „Kunde anlegen" zu verlangen.
@@ -68,14 +79,10 @@ async function createReservierungAction(
 
 	// Beide Formulare zusammen melden, damit ein Klick alle Fehler zeigt.
 	if (!parsed.success || kundeFehler) {
+		// Nichts geschrieben: Beanspruchung freigeben, damit der korrigierte
+		// nächste Versuch nicht an ihr hängt.
+		await freigebenAnfrage(formData);
 		return { errors: { ...reservierungFehler, ...kundeFehler } };
-	}
-
-	// Replay-Schutz vor dem ersten Nebeneffekt (Inline-Kunde!): Wurde diese
-	// Reservierung bereits angelegt (PWA zwischendurch geschlossen, Request
-	// wiederholt), weder Kunde noch Reservierung erneut anlegen.
-	if (!(await beansprucheOderSkip(formData))) {
-		return { success: true };
 	}
 
 	let neuerKundeDatensatz: { id: string; name: string } | undefined;
@@ -117,6 +124,7 @@ async function createReservierungAction(
 		};
 	}
 
+	await anfrageAbschliessen(formData);
 	revalidatePath("/protected/reservierungen");
 	if (verkaufId.success) revalidatePath("/protected/verkaeufe");
 	return { success: true };

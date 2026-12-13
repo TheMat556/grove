@@ -117,11 +117,12 @@ function renderForm(
 	);
 }
 
-function submitForm() {
+function submitForm(form?: HTMLFormElement) {
 	fireEvent.submit(
-		screen
-			.getByRole("button", { name: "Reservierung anlegen" })
-			.closest("form")!,
+		form ??
+			screen
+				.getByRole("button", { name: "Reservierung anlegen" })
+				.closest("form")!,
 	);
 }
 
@@ -416,8 +417,13 @@ describe("ReservierungForm", () => {
 		renderForm();
 
 		pflichtFuellen();
-		submitForm();
-		submitForm();
+		// Während des Speicherns zeigt der Knopf „Speichert…“ – das Formular
+		// also einmal greifen und zweimal abschicken.
+		const form = screen
+			.getByRole("button", { name: "Reservierung anlegen" })
+			.closest("form")!;
+		submitForm(form);
+		submitForm(form);
 
 		await waitFor(() => {
 			expect(createReservierungAction).toHaveBeenCalledTimes(1);

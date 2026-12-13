@@ -2,7 +2,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ZodError, ZodType } from "zod";
 import {
-	beansprucheOderSkip,
+	anfrageAbschliessen,
+	beansprucheAnfrage,
+	beanspruchungsAntwort,
 	freigebenAnfrage,
 } from "@/lib/data/anfrage-journal";
 import { assertDarfAendern } from "@/lib/data/session";
@@ -131,11 +133,13 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 				return { errors: toFieldErrors(parsed.error) };
 			}
 
-			// Replay-Schutz: bereits ausgeführte Requests (gleicher $schluessel)
-			// überspringen und als Erfolg melden, statt doppelt anzulegen.
-			if (!(await beansprucheOderSkip(formData))) {
-				return { success: true };
-			}
+			// Replay-Schutz: bereits abgeschlossene Requests (gleicher $schluessel)
+			// als Erfolg melden, statt doppelt anzulegen; eine noch offene
+			// Beanspruchung ist Warten, kein Erfolg.
+			const beanspruchung = beanspruchungsAntwort(
+				await beansprucheAnfrage(formData),
+			);
+			if (beanspruchung) return beanspruchung;
 
 			let row: unknown;
 			try {
@@ -151,6 +155,7 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 				};
 			}
 
+			await anfrageAbschliessen(formData);
 			revalidatePath(revalidatePathValue);
 			return { success: true, ...createSuccess?.(row) };
 		},
@@ -174,11 +179,12 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 				return { errors: toFieldErrors(parsed.error) };
 			}
 
-			// Replay-Schutz wie beim Anlegen: bereits ausgeführte Updates
-			// überspringen (Idempotenz) statt erneut anzuwenden.
-			if (!(await beansprucheOderSkip(formData))) {
-				return { success: true };
-			}
+			// Replay-Schutz wie beim Anlegen: abgeschlossene Updates als Erfolg
+			// melden, offene Beanspruchung als Warten.
+			const beanspruchung = beanspruchungsAntwort(
+				await beansprucheAnfrage(formData),
+			);
+			if (beanspruchung) return beanspruchung;
 
 			try {
 				await assertDarfAendern();
@@ -192,6 +198,8 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 							: `${labels.singular} konnte nicht aktualisiert werden.`,
 				};
 			}
+
+			await anfrageAbschliessen(formData);
 
 			revalidatePath(revalidatePathValue);
 			return { success: true };

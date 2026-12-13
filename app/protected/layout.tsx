@@ -11,7 +11,7 @@ import {
 	SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { darfBearbeiten } from "@/lib/data/session";
+import { darfBearbeiten, getCurrentProfilId } from "@/lib/data/session";
 import { cn } from "@/lib/utils";
 import { NurBearbeiter } from "./_crud/nur-bearbeiter";
 import { SpeicherFeedback } from "./_crud/speicher-manager";
@@ -59,7 +59,9 @@ export default function ProtectedLayout({
 				</div>
 				{/* Globales Feedback der Hintergrund-Speicherungen (Erfolgs-/Fehler-
 				    Dialog, „Speichert…"-Hinweis) und Replay abgebrochener Requests. */}
-				<SpeicherFeedback />
+				<Suspense fallback={null}>
+					<SpeicherFeedbackMitKonto />
+				</Suspense>
 			</SidebarInset>
 		</SidebarProvider>
 	);
@@ -68,4 +70,9 @@ export default function ProtectedLayout({
 /** Untere Navigation; der zentrale Anlegen-Button entfällt für Gäste. */
 async function MobileNavMitRechten() {
 	return <MobileNav kannBearbeiten={await darfBearbeiten()} />;
+}
+
+/** Feedback der Hintergrund-Speicherungen, dem angemeldeten Konto zugeordnet. */
+async function SpeicherFeedbackMitKonto() {
+	return <SpeicherFeedback benutzerId={await getCurrentProfilId()} />;
 }

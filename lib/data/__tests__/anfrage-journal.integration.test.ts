@@ -53,27 +53,57 @@ describe.skipIf(!hasSupabase)("tb_anfrage_journal (Idempotenz)", () => {
 		expect(erneut).toBeNull();
 	});
 
-	it("löscht alte Schlüssel direkt (Aufräumen ohne RPC)", async () => {
-		const schluessel = `${praefix}-alt`;
+	it("unterscheidet offene von abgeschlossenen Beanspruchungen", async () => {
+		const schluessel = `${praefix}-offen`;
 		const supabase = getClient();
 
-		await supabase.from("tb_anfrage_journal").insert({
-			schluessel,
-			erstellt_am: new Date(Date.now() - 40 * 86400000).toISOString(),
-		});
+		// Vor dem Write: beansprucht, aber nicht abgeschlossen.
+		await supabase.from("tb_anfrage_journal").insert({ schluessel });
+		const { data: offen } = await supabase
+			.from("tb_anfrage_journal")
+			.select("abgeschlossen")
+			.eq("schluessel", schluessel)
+			.single();
+		expect(offen?.abgeschlossen).toBe(false);
 
-		// Aufräumen wie in beansprucheOderSkip(): direkter Delete über
-		// service_role, nur Schlüssel vor der 30-Tage-Grenze.
+		// Nach erfolgreichem Write wird abgeschlossen: Replay meldet Erfolg.
+		await supabase
+			.from("tb_anfrage_journal")
+			.update({ abgeschlossen: true })
+			.eq("schluessel", schluessel);
+		const { data: fertig } = await supabase
+			.from("tb_anfrage_journal")
+			.select("abgeschlossen")
+			.eq("schluessel", schluessel)
+			.single();
+		expect(fertig?.abgeschlossen).toBe(true);
+	});
+
+	it("löscht alte, abgeschlossene Schlüssel (Aufräumen ohne RPC)", async () => {
+		const alt = `${praefix}-alt`;
+		const offen = `${praefix}-alt-offen`;
+		const supabase = getClient();
+		const vor40Tagen = new Date(Date.now() - 40 * 86400000).toISOString();
+
+		await supabase.from("tb_anfrage_journal").insert([
+			{ schluessel: alt, erstellt_am: vor40Tagen, abgeschlossen: true },
+			// Offene Beanspruchung: einziger Nachweis eines laufenden Writes.
+			{ schluessel: offen, erstellt_am: vor40Tagen, abgeschlossen: false },
+		]);
+
+		// Aufräumen wie in beansprucheAnfrage(): direkter Delete über
+		// service_role, nur abgeschlossene Schlüssel vor der 30-Tage-Grenze.
 		const { error } = await supabase
 			.from("tb_anfrage_journal")
 			.delete()
+			.eq("abgeschlossen", true)
 			.lt("erstellt_am", new Date(Date.now() - 30 * 86400000).toISOString());
 		expect(error).toBeNull();
 
 		const { data } = await supabase
 			.from("tb_anfrage_journal")
 			.select("schluessel")
-			.eq("schluessel", schluessel);
-		expect(data).toHaveLength(0);
+			.like("schluessel", `${praefix}-alt%`);
+		expect(data?.map((zeile) => zeile.schluessel)).toEqual([offen]);
 	});
 });
