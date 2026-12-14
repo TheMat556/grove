@@ -119,7 +119,6 @@ export function useServerForm<S extends EntityFormState>(
 				formData: FormData,
 			) => Promise<EntityFormState>,
 			formData,
-			entity: async.entity,
 			art: async.art,
 			label: async.label,
 			schluessel: journal.schluessel,

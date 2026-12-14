@@ -1,10 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { speichereAsync } = vi.hoisted(() => ({
 	speichereAsync: vi.fn(
-		(_options: { entity: string; art: string; formData: FormData }) =>
-			Promise.resolve(),
+		(_options: {
+			art: string;
+			label: string;
+			schluessel: string;
+			formData: FormData;
+		}) => Promise.resolve(),
 	),
 }));
 
@@ -16,6 +20,7 @@ vi.mock("./actions", () => ({
 // geprüfte FormData geht direkt an ihn.
 vi.mock("../_crud/speicher-manager", () => ({ speichereAsync }));
 
+import { journalLesen } from "../_crud/anfrage-journal";
 import { KundeForm } from "./kunde-form";
 
 function absenden() {
@@ -25,6 +30,11 @@ function absenden() {
 }
 
 describe("KundeForm", () => {
+	beforeEach(() => {
+		localStorage.clear();
+		vi.mocked(speichereAsync).mockClear();
+	});
+
 	it("zeigt lokale Prüffehler, behält getippte Werte und speichert nicht", () => {
 		render(<KundeForm mode="create" />);
 
@@ -55,11 +65,15 @@ describe("KundeForm", () => {
 
 		expect(speichereAsync).toHaveBeenCalledTimes(1);
 		const options = vi.mocked(speichereAsync).mock.calls[0][0];
-		expect(options.entity).toBe("kunde");
 		expect(options.art).toBe("create");
+		expect(options.label).toBe("Kunde");
 		// Der Speicherung müssen dieselben Werte erreichen, die im Formular stehen.
 		expect(options.formData.get("plz")).toBe("3100");
 		expect(options.formData.get("name")).toBe("Familie Huber");
+		// Journaliert wird vor dem Absenden, mit Entity und Schlüssel.
+		const eintrag = journalLesen()[0];
+		expect(eintrag.entity).toBe("kunde");
+		expect(eintrag.schluessel).toBe(options.schluessel);
 	});
 
 	it("validiert Felder direkt beim Tippen", () => {

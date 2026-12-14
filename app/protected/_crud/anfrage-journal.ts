@@ -31,8 +31,6 @@ export type JournalEintrag = {
 };
 
 const PRAEFIX = "grove:anfrage-journal:";
-/** Altes Format (ein JSON-Array); wird beim Lesen einmalig umgeschrieben. */
-const ALT = "grove:anfrage-journal";
 
 /**
  * Konto des angemeldeten Benutzers, gesetzt vom Speicher-Manager im
@@ -70,7 +68,6 @@ export function journalieren(
 export function journalLesen(): JournalEintrag[] {
 	const eintraege: JournalEintrag[] = [];
 	try {
-		altesFormatUebernehmen();
 		for (let i = 0; i < localStorage.length; i++) {
 			const name = localStorage.key(i);
 			if (!name?.startsWith(PRAEFIX)) continue;
@@ -104,25 +101,5 @@ function eintragSchreiben(eintrag: JournalEintrag): boolean {
 		// Voller/gesperrter Speicher: ohne Journal weiterarbeiten – dann fehlt
 		// nur der Replay-Schutz nach einem App-Neustart.
 		return false;
-	}
-}
-
-/** Einmalig: Einträge des alten Array-Formats auf Einzel-Schlüssel heben. */
-function altesFormatUebernehmen(): void {
-	const roh = localStorage.getItem(ALT);
-	if (roh === null) return;
-
-	let alt: JournalEintrag[];
-	try {
-		alt = JSON.parse(roh) as JournalEintrag[];
-	} catch {
-		localStorage.removeItem(ALT);
-		return;
-	}
-
-	// Erst löschen, wenn jeder Eintrag dauerhaft liegt – sonst ginge beim
-	// Umschreiben ein offener Request verloren.
-	if (alt.every((eintrag) => eintragSchreiben(eintrag))) {
-		localStorage.removeItem(ALT);
 	}
 }

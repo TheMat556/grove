@@ -15,7 +15,6 @@ import {
 	type AnfrageArt,
 	eintragEntfernen,
 	journalBenutzerSetzen,
-	journalieren,
 	journalLesen,
 } from "./anfrage-journal";
 import type { EntityFormState, FormAktion } from "./entity-actions";
@@ -83,56 +82,22 @@ export const useSpeicherStore = create<{
 const laeufe = new Map<string, () => Promise<EntityFormState>>();
 
 /**
- * Reihenfolge je Datensatz: Zwei schnelle Änderungen am selben Datensatz
- * dürfen sich nicht überholen, sonst überschreibt der ältere Snapshot den
- * neueren. Jeder Lauf desselben Ziels wartet auf den vorherigen.
- */
-const warteschlange = new Map<string, Promise<unknown>>();
-
-function nacheinander<T>(ziel: string, lauf: () => Promise<T>): Promise<T> {
-	const vorher = warteschlange.get(ziel) ?? Promise.resolve();
-	const ergebnis = vorher.then(lauf, lauf);
-	const ende = ergebnis.then(
-		() => undefined,
-		() => undefined,
-	);
-	warteschlange.set(ziel, ende);
-	void ende.then(() => {
-		if (warteschlange.get(ziel) === ende) warteschlange.delete(ziel);
-	});
-	return ergebnis;
-}
-
-/**
- * Speichert ein (client-seitig bereits geprüftes) Formular im Hintergrund:
- * Der Request wird vor dem Absenden journaliert, damit ein Abbruch (PWA wird
- * geschlossen) beim nächsten Öffnen wiederholt werden kann – der Server
- * überspringt bereits ausgeführte Writes über den $schluessel. Das Ergebnis
- * meldet der <SpeicherFeedback/>-Dialog (im geschützten Layout gemountet).
- *
- * `schluessel`: bereits vom Aufrufer journaliert (useServerForm macht das,
- * damit der Dialog erst nach dauerhaftem Eintrag schließt). Ohne Angabe wird
- * hier journaliert; dann ist der Eintrag ggf. nicht dauerhaft.
+ * Speichert ein (client-seitig bereits geprüftes) Formular im Hintergrund.
+ * Der Request ist beim Aufruf bereits journaliert (`schluessel` kommt vom
+ * Aufrufer), damit der Dialog erst nach dauerhaftem Eintrag schließt – der
+ * Server überspringt bereits ausgeführte Writes über den $schluessel. Das
+ * Ergebnis meldet der <SpeicherFeedback/>-Dialog (im geschützten Layout).
  */
 export async function speichereAsync(options: {
 	action: FormAktion;
 	formData: FormData;
-	entity: string;
 	art: AnfrageArt;
 	label: string;
-	schluessel?: string;
+	schluessel: string;
 }): Promise<void> {
-	const { action, formData, entity, art, label } = options;
-	const schluessel =
-		options.schluessel ??
-		journalieren(formData, { entity, art, label }).schluessel;
+	const { action, formData, art, label, schluessel } = options;
 
-	const id = formData.get("id");
-	laeufe.set(schluessel, () =>
-		nacheinander(`${entity}:${typeof id === "string" ? id : schluessel}`, () =>
-			action({}, formData),
-		),
-	);
+	laeufe.set(schluessel, () => action({}, formData));
 	useSpeicherStore.getState().hinzufuegen({
 		schluessel,
 		meldung: erfolgsMeldung(label, art),

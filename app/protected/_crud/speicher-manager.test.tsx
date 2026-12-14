@@ -1,10 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	type AnfrageArt,
 	eintragEntfernen,
 	eintragHinzufuegen,
+	journalieren,
 	journalLesen,
 } from "./anfrage-journal";
+import type { FormAktion } from "./entity-actions";
 import {
 	SpeicherFeedback,
 	speichereAsync,
@@ -23,6 +26,28 @@ import { wiederholeAnfrageAction } from "./wiederholen";
 function storeLeeren() {
 	localStorage.clear();
 	useSpeicherStore.setState({ eintraege: [] });
+}
+
+/** Wie im Formular: erst journalieren, dann mit dem Schlüssel speichern. */
+function speichere(options: {
+	action: FormAktion;
+	formData: FormData;
+	entity: string;
+	art: AnfrageArt;
+	label: string;
+}): Promise<void> {
+	const { schluessel } = journalieren(options.formData, {
+		entity: options.entity,
+		art: options.art,
+		label: options.label,
+	});
+	return speichereAsync({
+		action: options.action,
+		formData: options.formData,
+		art: options.art,
+		label: options.label,
+		schluessel,
+	});
 }
 
 describe("Anfrage-Journal (localStorage)", () => {
@@ -62,7 +87,7 @@ describe("speichereAsync", () => {
 		formData.set("name", "Familie Huber");
 
 		await act(async () => {
-			await speichereAsync({
+			await speichere({
 				action,
 				formData,
 				entity: "kunde",
@@ -88,7 +113,7 @@ describe("speichereAsync", () => {
 		const action = vi.fn().mockRejectedValue(new Error("NetworkError"));
 
 		await act(async () => {
-			await speichereAsync({
+			await speichere({
 				action,
 				formData: new FormData(),
 				entity: "kunde",
@@ -110,7 +135,7 @@ describe("speichereAsync", () => {
 			.mockResolvedValue({ errors: { name: ["Pflichtfeld"] } });
 
 		await act(async () => {
-			await speichereAsync({
+			await speichere({
 				action,
 				formData: new FormData(),
 				entity: "kunde",
@@ -133,7 +158,7 @@ describe("speichereAsync", () => {
 			.mockResolvedValue({ message: "Keine Berechtigung." });
 
 		await act(async () => {
-			await speichereAsync({
+			await speichere({
 				action,
 				formData: new FormData(),
 				entity: "kunde",
@@ -157,7 +182,7 @@ describe("SpeicherFeedback", () => {
 		const action = vi.fn().mockResolvedValue({ success: true });
 
 		await act(async () => {
-			await speichereAsync({
+			await speichere({
 				action,
 				formData: new FormData(),
 				entity: "kunde",
@@ -187,7 +212,7 @@ describe("SpeicherFeedback", () => {
 			.mockResolvedValueOnce({ success: true });
 
 		await act(async () => {
-			await speichereAsync({
+			await speichere({
 				action,
 				formData: new FormData(),
 				entity: "kunde",
