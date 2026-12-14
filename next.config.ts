@@ -9,6 +9,22 @@ const nextConfig: NextConfig = {
 	experimental: {
 		staleTimes: { dynamic: 30 },
 	},
+	async headers() {
+		return [
+			{
+				// Der Worker muss Änderungen sofort sehen: Ein zwischengespeicherter
+				// alter Worker kann sonst veraltete Chunks ausliefern, bis die
+				// Seite nur noch neu lädt.
+				source: "/sw.js",
+				headers: [
+					{
+						key: "Cache-Control",
+						value: "no-cache, no-store, must-revalidate",
+					},
+				],
+			},
+		];
+	},
 };
 
 export default withSentryConfig(nextConfig, {

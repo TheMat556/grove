@@ -2,18 +2,23 @@
 //
 // Aufgabe: die App fühlt sich wie eine native App an –
 // 1. Statische Assets (Content-gehasht, unveränderlich) aus dem Cache.
-// 2. Besuchte /protected-Seiten sofort aus dem Cache anzeigen
-//    (stale-while-revalidate) und im Hintergrund aktualisieren. Damit sind
-//    Seiten instant und offline öffnbar.
+// 2. Besuchte /protected-Seiten offline öffnbar: Das Netz hat Vorrang, der
+//    Cache springt nur ein, wenn keine Verbindung besteht.
 //
-// Bewusst NICHT gachen: /auth und alles unterhalb (Anmeldeseiten immer frisch),
-// POST-Requests (Server Actions/Forms – nie aus dem Cache beantwortet) und
-// Next-RSC-Fetches (Router-Prefetches sind fetch(), kein navigate-Mode).
+// Bewusst NICHT im Cache: /auth und alles unterhalb (Anmeldeseiten immer
+// frisch), POST-Requests (Server Actions/Forms – nie aus dem Cache
+// beantwortet) und Next-RSC-Fetches (Router-Prefetches sind fetch(), kein
+// navigate-Mode).
+//
+// Warum keine cache-first-Seiten: Veraltetes HTML verweist auf Chunks, die es
+// nach einem Deploy nicht mehr gibt. Die Seite lädt dann endlos neu, statt zu
+// rendern. Aus demselben Grund registriert app/layout.tsx diesen Worker nur in
+// Produktion – in `next dev` ändern sich die Chunks bei jedem Speichern.
 //
 // Hinweis: Der Cache enthält angemeldetes HTML auf diesem Gerät. Die App ist
 // ein persönliches Werkzeug (installierte PWA), kein öffentlicher Rechner.
 
-const VERSION = "grove-v2";
+const VERSION = "grove-v3";
 const SEITEN = `grove-seiten-${VERSION}`;
 const STATISCH = `grove-statisch-${VERSION}`;
 const MAX_SEITEN = 30;
@@ -57,7 +62,7 @@ self.addEventListener("fetch", (event) => {
 	}
 
 	if (request.mode === "navigate" && url.pathname.startsWith("/protected")) {
-		event.respondWith(staleWhileRevalidate(event, request, SEITEN));
+		event.respondWith(netzwerkZuerst(event, request, SEITEN));
 	}
 });
 
@@ -75,42 +80,36 @@ async function cacheFirst(request, cacheName) {
 	return antwort;
 }
 
-async function staleWhileRevalidate(event, request, cacheName) {
+/**
+ * Seiten: erst das Netz, bei Verbindungsfehler der Cache. Das hält HTML und
+ * Chunks zusammen (kein Neu-laden-Loop nach Deploys) und ist offline trotzdem
+ * bedienbar.
+ */
+async function netzwerkZuerst(event, request, cacheName) {
 	const cache = await caches.open(cacheName);
-	const treffer = await cache.match(request);
 
-	// Unabhängig vom Cache-Treffer im Hintergrund aktualisieren; bei einem
-	// Netzwerkfehler bleibt der alte Stand einfach stehen. Cache-Schreibfehler
-	// werden getrennt behandelt: Die frische Antwort zählt trotzdem.
-	const aktualisieren = (async () => {
+	try {
 		const antwort = await fetch(request);
-		if (antwort.ok) {
-			try {
-				await cache.put(request, antwort.clone());
-				await begrenzen(cache);
-			} catch {
-				// Cache voll/gesperrt: Antwort trotzdem ausliefern.
-			}
+		// Nur echte /protected-Antworten cachen: Nach abgelaufener Sitzung
+		// endet der Fetch auf /auth/login; das darf nicht unter der
+		// geschützten URL liegen.
+		if (antwort.ok && new URL(antwort.url).pathname.startsWith("/protected")) {
+			event.waitUntil(
+				cache
+					.put(request, antwort.clone())
+					.then(() => begrenzen(cache))
+					.catch(() => {}),
+			);
 		}
 		return antwort;
-	})().catch(() => null);
-
-	if (treffer) {
-		// Sofort aus dem Cache antworten; die Revalidierung darf die Antwort
-		// nicht blockieren (sonst wäre es kein stale-while-revalidate). Der
-		// Lebenszyklus des Fetch-Events hält den Lauf am Leben.
-		event.waitUntil(aktualisieren);
-		return treffer;
-	}
-
-	const frisch = await aktualisieren;
-	return (
-		frisch ??
-		new Response(
+	} catch {
+		const treffer = await cache.match(request);
+		if (treffer) return treffer;
+		return new Response(
 			"Seite offline nicht im Cache – bitte einmal mit Verbindung öffnen.",
 			{ status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } },
-		)
-	);
+		);
+	}
 }
 
 /** Älteste Einträge entfernen, damit der Seiten-Cache nicht unendlich wächst. */
