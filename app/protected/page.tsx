@@ -45,6 +45,7 @@ import { formatIsoDatum, toIsoDate } from "@/lib/saison";
 import { getSaisonSelection } from "@/lib/saison-context";
 import { cn } from "@/lib/utils";
 import { summenProTag, zaehlungenProTag } from "@/lib/verlauf";
+import { AnzahlProProduktCard } from "./anzahl-pro-produkt";
 import { DashboardStandFilter } from "./dashboard-stand-filter";
 import { PreisProBaumCard, PreisProMeterCard } from "./preis-karten";
 import { setzeReservierungStatusAction } from "./reservierungen/actions";
@@ -180,14 +181,20 @@ async function Dashboard({
 		preis_gesamt: verkauf.preis_gesamt,
 	}));
 
-	// Meterpreis-Karte: nur die Felder über die Client-Grenze reichen, die sie braucht.
-	const preisProMeterVerkaufe = sichtbareVerkaeufe.map((verkauf) => ({
+	// Positionskarten: nur die Felder über die Client-Grenze reichen, die sie brauchen.
+	const verkaufsPositionen = sichtbareVerkaeufe.map((verkauf) => ({
 		verkauft_am: verkauf.verkauft_am,
 		positionen: verkauf.positionen.map((position) => ({
+			produkt_id: position.produkt_id,
 			menge: position.menge,
 			einzelpreis: position.einzelpreis,
 			hoehe_cm: position.hoehe_cm,
-			produkt: position.produkt ? { art: position.produkt.art } : null,
+			produkt: position.produkt
+				? {
+						art: position.produkt.art,
+						bezeichnung: position.produkt.bezeichnung,
+					}
+				: null,
 		})),
 	}));
 
@@ -261,11 +268,13 @@ async function Dashboard({
 
 			<StatistikKarte verkaeufe={statistikVerkaufe} />
 
-			<PreisProMeterCard verkaeufe={preisProMeterVerkaufe} />
+			<PreisProMeterCard verkaeufe={verkaufsPositionen} />
 
-			<PreisProBaumCard verkaeufe={preisProMeterVerkaufe} />
+			<PreisProBaumCard verkaeufe={verkaufsPositionen} />
 
 			<UmsatzProStandCard verkaeufe={umsatzVerkaufe} />
+
+			<AnzahlProProduktCard verkaeufe={verkaufsPositionen} />
 
 			<FaelligeReservierungen
 				titel="Fällige Lieferungen"

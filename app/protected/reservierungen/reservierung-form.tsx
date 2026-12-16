@@ -28,7 +28,7 @@ import {
 	reservierungInsertSchema,
 } from "@/lib/schemas/reservierung";
 import type { Tables } from "@/lib/supabase/database.types";
-import { pruefeMit } from "../_crud/async-form";
+import { asyncFormConfig, pruefeMit } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import { createKundeAction, type KundeFormState } from "../kunden/actions";
 import { KundeFelder, type KundeWerte } from "../kunden/kunde-felder";
@@ -89,21 +89,14 @@ export function ReservierungForm({
 		mode === "create" ? createReservierungAction : updateReservierungAction,
 		initialState,
 		onSuccess,
-		mode === "create"
-			? {
-					// Create prüft kombiniert: Reservierung plus offenes
-					// Inline-Kunden-Panel (wie die Server-Action).
-					entity: "reservierung",
-					art: "create",
-					label: "Reservierung",
-					pruefen: pruefeReservierungFormular,
-				}
-			: {
-					entity: "reservierung",
-					art: "update",
-					label: "Reservierung",
-					pruefen: pruefeMit(reservierungInsertSchema, reservierungFormInput),
-				},
+		// Create prüft kombiniert: Reservierung plus offenes Inline-Kunden-Panel.
+		asyncFormConfig(
+			"reservierung",
+			mode === "create" ? "create" : "update",
+			mode === "create"
+				? pruefeReservierungFormular
+				: pruefeMit(reservierungInsertSchema, reservierungFormInput),
+		),
 	);
 	const [kundeId, setKundeId] = useState(reservierung?.kunde_id ?? "");
 	// Datum live validieren: nur der leere Fall; vergangene Tage sperrt der

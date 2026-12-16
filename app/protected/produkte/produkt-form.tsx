@@ -17,7 +17,7 @@ import {
 	produktCreateSchema,
 	produktFormInput,
 } from "@/lib/schemas/produkt";
-import { pruefeMit } from "../_crud/async-form";
+import { asyncFormConfig, pruefeMit } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createProduktAction,
@@ -49,12 +49,11 @@ export function ProduktForm({ mode, produkt, onSuccess }: ProduktFormProps) {
 		mode === "create" ? createProduktAction : updateProduktAction,
 		initialState,
 		onSuccess,
-		{
-			entity: "produkt",
-			art: mode === "create" ? "create" : "update",
-			label: "Produkt",
-			pruefen: pruefeMit(produktCreateSchema, produktFormInput),
-		},
+		asyncFormConfig(
+			"produkt",
+			mode === "create" ? "create" : "update",
+			pruefeMit(produktCreateSchema, produktFormInput),
+		),
 	);
 
 	return (

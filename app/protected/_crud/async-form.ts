@@ -1,5 +1,31 @@
 import type { ZodType } from "zod";
 
+/** Einmalige Quelle für Entity-Schlüssel (Replay-Registry) und Anzeigenamen. */
+export const ENTITY_LABEL = {
+	kunde: "Kunde",
+	produkt: "Produkt",
+	stand: "Stand",
+	saison: "Saison",
+	preisempfehlung: "Preisempfehlung",
+	profil: "Profil",
+	einstellungen: "Einstellungen",
+	reservierung: "Reservierung",
+	verkauf: "Verkauf",
+} as const;
+
+export type EntityName = keyof typeof ENTITY_LABEL;
+
+type FormMeta = {
+	/** Registry-Schlüssel für die Wiederholung nach App-Neustart (wiederholen.ts). */
+	entity: EntityName;
+	art: "create" | "update";
+	/** Anzeigename für die Erfolgsmeldung, z. B. "Kunde". */
+	label: string;
+};
+
+/** Konfiguration für blockierendes Speichern mit Journal-Schutz. */
+export type JournalFormConfig = FormMeta;
+
 /**
  * Konfiguration des asynchronen Speicherns: Der Dialog schließt sofort nach
  * dem Klick (natives Gefühl ohne blockierendes „Speichern…"), die Eingabe
@@ -7,12 +33,7 @@ import type { ZodType } from "zod";
  * (Replay nach App-Neustart) und vom Speicher-Manager per Erfolgs-Dialog
  * bestätigt. Server-Action und Replay-Registry kennen sich über `entity`/`art`.
  */
-export type AsyncFormConfig = {
-	/** Registry-Schlüssel für die Wiederholung nach App-Neustart (wiederholen.ts). */
-	entity: string;
-	art: "create" | "update";
-	/** Anzeigename für die Erfolgsmeldung, z. B. "Kunde". */
-	label: string;
+export type AsyncFormConfig = FormMeta & {
 	/**
 	 * Client-seitige Prüfung gegen dasselbe Zod-Schema wie die Server-Action.
 	 * Liefert Feldfehler -> das Formular bleibt offen und zeigt sie sofort;
@@ -37,4 +58,21 @@ export function pruefeMit(
 		if (parsed.success) return null;
 		return parsed.error.flatten().fieldErrors as Record<string, string[]>;
 	};
+}
+
+/** Baut die Async-Konfiguration samt Label aus einem Entity-Schlüssel. */
+export function asyncFormConfig(
+	entity: EntityName,
+	art: "create" | "update",
+	pruefen: AsyncFormConfig["pruefen"],
+): AsyncFormConfig {
+	return { entity, art, label: ENTITY_LABEL[entity], pruefen };
+}
+
+/** Baut die Journal-Konfiguration für blockierendes Speichern. */
+export function journalFormConfig(
+	entity: EntityName,
+	art: "create" | "update",
+): JournalFormConfig {
+	return { entity, art, label: ENTITY_LABEL[entity] };
 }

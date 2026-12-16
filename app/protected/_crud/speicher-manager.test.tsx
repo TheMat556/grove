@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	type AnfrageArt,
 	eintragEntfernen,
-	eintragHinzufuegen,
 	journalieren,
 	journalLesen,
 } from "./anfrage-journal";
@@ -54,26 +53,23 @@ describe("Anfrage-Journal (localStorage)", () => {
 	beforeEach(storeLeeren);
 
 	it("verwaltet Einträge im Round-Trip", () => {
-		eintragHinzufuegen({
-			schluessel: "a",
+		const a = journalieren(new FormData(), {
 			entity: "kunde",
 			art: "create",
 			label: "Kunde",
-			felder: { name: "Alpha" },
-		});
-		eintragHinzufuegen({
-			schluessel: "b",
+		}).schluessel;
+		const b = journalieren(new FormData(), {
 			entity: "produkt",
 			art: "update",
 			label: "Produkt",
-			felder: { name: "Beta" },
-		});
+		}).schluessel;
+
 		expect(journalLesen()).toHaveLength(2);
 
-		eintragEntfernen("a");
-		expect(journalLesen().map((eintrag) => eintrag.schluessel)).toEqual(["b"]);
+		eintragEntfernen(a);
+		expect(journalLesen().map((eintrag) => eintrag.schluessel)).toEqual([b]);
 
-		eintragEntfernen("b");
+		eintragEntfernen(b);
 		expect(journalLesen()).toHaveLength(0);
 	});
 });
@@ -235,6 +231,38 @@ describe("SpeicherFeedback", () => {
 		).toBeInTheDocument();
 		expect(action).toHaveBeenCalledTimes(2);
 		// Nach dem erfolgreichen Retry ist auch das Journal leer.
+		expect(journalLesen()).toHaveLength(0);
+	});
+
+	it("wiederholt fehlgeschlagene Speicherungen, sobald die Verbindung zurück ist", async () => {
+		render(<SpeicherFeedback />);
+		const action = vi
+			.fn()
+			.mockRejectedValueOnce(new Error("Failed to fetch"))
+			.mockResolvedValueOnce({ success: true });
+
+		await act(async () => {
+			await speichere({
+				action,
+				formData: new FormData(),
+				entity: "kunde",
+				art: "create",
+				label: "Kunde",
+			});
+		});
+
+		expect(
+			await screen.findByRole("heading", { name: "Speichern fehlgeschlagen" }),
+		).toBeInTheDocument();
+
+		await act(async () => {
+			window.dispatchEvent(new Event("online"));
+		});
+
+		expect(
+			await screen.findByRole("heading", { name: "Gespeichert" }),
+		).toBeInTheDocument();
+		expect(action).toHaveBeenCalledTimes(2);
 		expect(journalLesen()).toHaveLength(0);
 	});
 });

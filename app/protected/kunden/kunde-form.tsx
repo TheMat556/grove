@@ -9,7 +9,7 @@ import {
 	kundeFormInput,
 	kundeInsertSchema,
 } from "@/lib/schemas/kunde";
-import { pruefeMit } from "../_crud/async-form";
+import { asyncFormConfig, pruefeMit } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createKundeAction,
@@ -38,12 +38,11 @@ export function KundeForm({ mode, kunde, onSuccess }: KundeFormProps) {
 		mode === "create" ? createKundeAction : updateKundeAction,
 		initialState,
 		onSuccess,
-		{
-			entity: "kunde",
-			art: mode === "create" ? "create" : "update",
-			label: "Kunde",
-			pruefen: pruefeMit(kundeInsertSchema, kundeFormInput),
-		},
+		asyncFormConfig(
+			"kunde",
+			mode === "create" ? "create" : "update",
+			pruefeMit(kundeInsertSchema, kundeFormInput),
+		),
 	);
 	const [werte, setWerte] = useState<KundeWerte>({
 		name: kunde?.name ?? "",

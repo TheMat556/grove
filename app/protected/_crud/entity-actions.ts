@@ -1,12 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ZodError, ZodType } from "zod";
-import {
-	anfrageAbschliessen,
-	beansprucheAnfrage,
-	beanspruchungsAntwort,
-	freigebenAnfrage,
-} from "@/lib/data/anfrage-journal";
+import { mitAnfrage } from "@/lib/data/anfrage-journal";
 import { assertDarfAendern } from "@/lib/data/session";
 
 /**
@@ -77,13 +72,6 @@ function toFieldErrors(error: ZodError): Record<string, string[]> {
 	return error.flatten().fieldErrors as Record<string, string[]>;
 }
 
-/**
- * Idempotenz für Formular-Submits (beansprucheOderSkip/freigebenAnfrage):
- * Replay-Schutz, der bereits über den $schluessel ausgeführte Requests
- * überspringt, und Freigeben nach fehlgeschlagenen Writes – siehe
- * lib/data/anfrage-journal.ts.
- */
-
 /** Signatur einer Formular-Server-Action (create/update). */
 export type FormAktion = (
 	state: EntityFormState,
@@ -133,31 +121,22 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 				return { errors: toFieldErrors(parsed.error) };
 			}
 
-			// Replay-Schutz: bereits abgeschlossene Requests (gleicher $schluessel)
-			// als Erfolg melden, statt doppelt anzulegen; eine noch offene
-			// Beanspruchung ist Warten, kein Erfolg.
-			const beanspruchung = beanspruchungsAntwort(
-				await beansprucheAnfrage(formData),
-			);
-			if (beanspruchung) return beanspruchung;
-
-			let row: unknown;
-			try {
-				await assertDarfAendern();
-				row = await create(parsed.data as T);
-			} catch (e) {
-				await freigebenAnfrage(formData);
-				return {
-					message:
-						e instanceof Error
-							? e.message
-							: `${labels.singular} konnte nicht angelegt werden.`,
-				};
-			}
-
-			await anfrageAbschliessen(formData);
-			revalidatePath(revalidatePathValue);
-			return { success: true, ...createSuccess?.(row) };
+			const antwort = await mitAnfrage(formData, async () => {
+				try {
+					await assertDarfAendern();
+					const row = await create(parsed.data as T);
+					return { success: true, ...createSuccess?.(row) };
+				} catch (e) {
+					return {
+						message:
+							e instanceof Error
+								? e.message
+								: `${labels.singular} konnte nicht angelegt werden.`,
+					};
+				}
+			});
+			if ("success" in antwort) revalidatePath(revalidatePathValue);
+			return antwort;
 		},
 
 		updateAction: async (
@@ -179,30 +158,22 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 				return { errors: toFieldErrors(parsed.error) };
 			}
 
-			// Replay-Schutz wie beim Anlegen: abgeschlossene Updates als Erfolg
-			// melden, offene Beanspruchung als Warten.
-			const beanspruchung = beanspruchungsAntwort(
-				await beansprucheAnfrage(formData),
-			);
-			if (beanspruchung) return beanspruchung;
-
-			try {
-				await assertDarfAendern();
-				await update(id, parsed.data as T);
-			} catch (e) {
-				await freigebenAnfrage(formData);
-				return {
-					message:
-						e instanceof Error
-							? e.message
-							: `${labels.singular} konnte nicht aktualisiert werden.`,
-				};
-			}
-
-			await anfrageAbschliessen(formData);
-
-			revalidatePath(revalidatePathValue);
-			return { success: true };
+			const antwort = await mitAnfrage(formData, async () => {
+				try {
+					await assertDarfAendern();
+					await update(id, parsed.data as T);
+					return { success: true };
+				} catch (e) {
+					return {
+						message:
+							e instanceof Error
+								? e.message
+								: `${labels.singular} konnte nicht aktualisiert werden.`,
+					};
+				}
+			});
+			if ("success" in antwort) revalidatePath(revalidatePathValue);
+			return antwort;
 		},
 
 		deleteAction: async (formData: FormData): Promise<void> => {

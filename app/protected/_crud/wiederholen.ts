@@ -15,6 +15,8 @@ import {
 import { createSaisonAction, updateSaisonAction } from "../saisons/actions";
 import { createStandAction, updateStandAction } from "../staende/actions";
 import { createVerkaufAction, updateVerkaufAction } from "../verkaeufe/actions";
+import type { AnfrageArt } from "./anfrage-journal";
+import type { EntityName } from "./async-form";
 import type { EntityFormState, FormAktion } from "./entity-actions";
 
 /**
@@ -22,10 +24,7 @@ import type { EntityFormState, FormAktion } from "./entity-actions";
  * Journal) → create/update. Löschen läuft über sichtbare Listen-Formulare und
  * wird nicht journaliert.
  */
-const AKTIONEN: Record<
-	string,
-	Partial<Record<"create" | "update", FormAktion>>
-> = {
+const AKTIONEN: Record<EntityName, Partial<Record<AnfrageArt, FormAktion>>> = {
 	kunde: { create: createKundeAction, update: updateKundeAction },
 	produkt: { create: createProduktAction, update: updateProduktAction },
 	stand: { create: createStandAction, update: updateStandAction },
@@ -43,6 +42,10 @@ const AKTIONEN: Record<
 	verkauf: { create: createVerkaufAction, update: updateVerkaufAction },
 };
 
+function istEntity(entity: string): entity is EntityName {
+	return Object.hasOwn(AKTIONEN, entity);
+}
+
 /**
  * Wiederholt einen journaisten Formular-Request nach einem App-(Re)Start.
  * Die aufgerufene Action validiert selbst und beansprucht den $schluessel:
@@ -55,7 +58,9 @@ export async function wiederholeAnfrageAction(eintrag: {
 	art: "create" | "update";
 	felder: Record<string, string>;
 }): Promise<EntityFormState> {
-	const aktion = AKTIONEN[eintrag.entity]?.[eintrag.art];
+	const aktion = istEntity(eintrag.entity)
+		? AKTIONEN[eintrag.entity][eintrag.art]
+		: undefined;
 	if (!aktion) {
 		return { message: "Anfrage konnte nicht wiederholt werden." };
 	}

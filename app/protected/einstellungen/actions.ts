@@ -1,12 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import {
-	anfrageAbschliessen,
-	beansprucheAnfrage,
-	beanspruchungsAntwort,
-	freigebenAnfrage,
-} from "@/lib/data/anfrage-journal";
+import { mitAnfrage } from "@/lib/data/anfrage-journal";
 import { updateEinstellungen } from "@/lib/data/einstellungen";
 import { assertDarfAendern } from "@/lib/data/session";
 import {
@@ -30,30 +25,26 @@ export async function updateEinstellungenAction(
 		};
 	}
 
-	// Replay-Schutz: abgeschlossene Speicherungen als Erfolg melden, offene
-	// Beanspruchung als Warten.
-	const beanspruchung = beanspruchungsAntwort(
-		await beansprucheAnfrage(formData),
-	);
-	if (beanspruchung) return beanspruchung;
+	const antwort = await mitAnfrage(formData, async () => {
+		try {
+			// Anmeldung prüfen, zusätzlich zum Proxy – wie bei den CRUD-Actions.
+			await assertDarfAendern();
+			await updateEinstellungen(parsed.data);
+		} catch (e) {
+			return {
+				message:
+					e instanceof Error
+						? e.message
+						: "Einstellungen konnten nicht gespeichert werden.",
+			};
+		}
 
-	try {
-		// Anmeldung prüfen, zusätzlich zum Proxy – wie bei den CRUD-Actions.
-		await assertDarfAendern();
-		await updateEinstellungen(parsed.data);
-	} catch (e) {
-		await freigebenAnfrage(formData);
-		return {
-			message:
-				e instanceof Error
-					? e.message
-					: "Einstellungen konnten nicht gespeichert werden.",
-		};
+		return { success: true };
+	});
+	if ("success" in antwort) {
+		revalidatePath("/protected/einstellungen");
+		// Das Dashboard zeigt die SMS-Konfiguration als Hinweis an.
+		revalidatePath("/protected");
 	}
-
-	await anfrageAbschliessen(formData);
-	revalidatePath("/protected/einstellungen");
-	// Das Dashboard zeigt die SMS-Konfiguration als Hinweis an.
-	revalidatePath("/protected");
-	return { success: true };
+	return antwort;
 }

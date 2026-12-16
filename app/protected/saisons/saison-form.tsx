@@ -11,7 +11,7 @@ import {
 	saisonFormInput,
 	saisonUpdateSchema,
 } from "@/lib/schemas/saison";
-import { pruefeMit } from "../_crud/async-form";
+import { asyncFormConfig, pruefeMit } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createSaisonAction,
@@ -33,16 +33,15 @@ export function SaisonForm({ mode, saison, onSuccess }: SaisonFormProps) {
 		mode === "create" ? createSaisonAction : updateSaisonAction,
 		initialState,
 		onSuccess,
-		{
-			entity: "saison",
-			art: mode === "create" ? "create" : "update",
-			label: "Saison",
-			// Create/Update prüfen unterschiedlich (active-Feld, siehe actions).
-			pruefen: pruefeMit(
+		// Create/Update prüfen unterschiedlich (active-Feld, siehe actions).
+		asyncFormConfig(
+			"saison",
+			mode === "create" ? "create" : "update",
+			pruefeMit(
 				mode === "create" ? saisonCreateSchema : saisonUpdateSchema,
 				saisonFormInput,
 			),
-		},
+		),
 	);
 
 	return (

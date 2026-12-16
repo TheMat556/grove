@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { toIsoDate } from "@/lib/saison";
 import { dateSchema, numericSchema, uuidSchema } from "@/lib/schemas/common";
-import { kundeFormInput, kundeInsertSchema } from "@/lib/schemas/kunde";
+import {
+	type KundeInsert,
+	kundeFormInput,
+	kundeInsertSchema,
+} from "@/lib/schemas/kunde";
 
 const statusSchema = z.enum(["offen", "erfuellt", "storniert"]);
 
@@ -78,15 +82,21 @@ export function reservierungFormInput(formData: FormData, kundeId?: string) {
 	};
 }
 
+type ReservierungValidierung =
+	| {
+			ok: true;
+			data: ReservierungInsert;
+			kunde?: KundeInsert;
+	  }
+	| { ok: false; errors: Record<string, string[]> };
+
 /**
- * Prüft das kombinierte Reservierungs-Formular (Reservierung plus optionalem
- * Inline-Panel „Neuer Kunde") gegen dieselben Schemas wie die Server-Action –
- * für die sofortige Fehleranzeige im Dialog, bevor asynchron gespeichert wird.
- * Liefert die gebündelten Feldfehler oder null bei gültiger Eingabe.
+ * Validiert das kombinierte Reservierungs-Formular (Reservierung plus
+ * optionalem Inline-Panel „Neuer Kunde") einmal für Client und Server.
  */
-export function pruefeReservierungFormular(
+export function validiereReservierungFormular(
 	formData: FormData,
-): Record<string, string[]> | null {
+): ReservierungValidierung {
 	const neuerKunde = formData.get("neuer_kunde") === "1";
 
 	const kundeParsed = neuerKunde
@@ -99,7 +109,9 @@ export function pruefeReservierungFormular(
 		),
 	);
 
-	if (parsed.success && (!kundeParsed || kundeParsed.success)) return null;
+	if (parsed.success && (!kundeParsed || kundeParsed.success)) {
+		return { ok: true, data: parsed.data, kunde: kundeParsed?.data };
+	}
 
 	const kundeFehler =
 		kundeParsed && !kundeParsed.success
@@ -108,5 +120,13 @@ export function pruefeReservierungFormular(
 	const reservierungFehler = !parsed.success
 		? (parsed.error.flatten().fieldErrors as Record<string, string[]>)
 		: undefined;
-	return { ...reservierungFehler, ...kundeFehler };
+	return { ok: false, errors: { ...reservierungFehler, ...kundeFehler } };
+}
+
+/** Clientseitige Sofortprüfung: gebündelte Feldfehler oder null. */
+export function pruefeReservierungFormular(
+	formData: FormData,
+): Record<string, string[]> | null {
+	const validierung = validiereReservierungFormular(formData);
+	return validierung.ok ? null : validierung.errors;
 }

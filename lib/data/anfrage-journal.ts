@@ -20,7 +20,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  */
 
 /** Ergebnis einer Beanspruchung. */
-export type Beanspruchung =
+type Beanspruchung =
 	/** Erste Beanspruchung: Der Aufrufer darf den Write ausführen. */
 	| "ausfuehren"
 	/** Der Write wurde bereits vollständig ausgeführt (Replay -> Erfolg). */
@@ -29,7 +29,7 @@ export type Beanspruchung =
 	| "laeuft";
 
 /** Meldung für "laeuft": retryable, kein Erfolg, kein endgültiger Fehler. */
-export const LAEUFT_MELDUNG =
+const LAEUFT_MELDUNG =
 	"Diese Speicherung läuft noch. Bitte kurz warten und erneut versuchen.";
 
 /**
@@ -37,7 +37,7 @@ export const LAEUFT_MELDUNG =
  * Antwort für das Formular (Erfolg beim Replay, Warten bei offener
  * Beanspruchung).
  */
-export function beanspruchungsAntwort(
+function beanspruchungsAntwort(
 	beanspruchung: Beanspruchung,
 ): { success: true } | { message: string } | null {
 	if (beanspruchung === "erledigt") return { success: true };
@@ -55,9 +55,7 @@ function anfrageSchluessel(formData: FormData): string | null {
  * Beansprucht den $schluessel aus dem FormData. Ohne Schlüssel (direkte
  * Aufrufe, Tests) wird immer "ausfuehren" geliefert.
  */
-export async function beansprucheAnfrage(
-	formData: FormData,
-): Promise<Beanspruchung> {
+async function beansprucheAnfrage(formData: FormData): Promise<Beanspruchung> {
 	const schluessel = anfrageSchluessel(formData);
 	if (schluessel === null) return "ausfuehren";
 
@@ -95,23 +93,53 @@ export async function beansprucheAnfrage(
 }
 
 /**
+ * Führt einen Schreibvorgang genau einmal pro $schluessel aus: Ein bereits
+ * abgeschlossener Request heißt Erfolg, eine offene Beanspruchung heißt
+ * Warten. Ein Fehler oder ein nicht geschriebener Lauf gibt die Beanspruchung
+ * wieder frei.
+ */
+export async function mitAnfrage<
+	T extends { success?: boolean; message?: string },
+>(
+	formData: FormData,
+	schreibe: () => Promise<T>,
+): Promise<T | { success: true } | { message: string }> {
+	const beanspruchung = beanspruchungsAntwort(
+		await beansprucheAnfrage(formData),
+	);
+	if (beanspruchung) return beanspruchung;
+
+	try {
+		const antwort = await schreibe();
+		if (antwort.success) {
+			await anfrageAbschliessen(formData);
+		} else {
+			await freigebenAnfrage(formData);
+		}
+		return antwort;
+	} catch (e) {
+		await freigebenAnfrage(formData);
+		throw e;
+	}
+}
+
+/**
  * Schließt eine Beanspruchung nach erfolgreichem Write ab: Weitere Aufrufe
  * mit demselben Schlüssel kehren dann als Erfolg zurück, ohne erneut zu
  * schreiben. Best effort – scheitert das Update, bleibt der Schlüssel
  * "laeuft" und ein Replay meldet Warten statt stillschweigend Erfolg.
  */
-export async function anfrageAbschliessen(formData: FormData): Promise<void> {
+async function anfrageAbschliessen(formData: FormData): Promise<void> {
 	const schluessel = anfrageSchluessel(formData);
 	if (schluessel === null) return;
-	const supabase = createAdminClient();
-	await supabase
-		.from("tb_anfrage_journal")
-		.update({ abgeschlossen: true })
-		.eq("schluessel", schluessel)
-		.then(
-			() => undefined,
-			() => undefined,
-		);
+	try {
+		await createAdminClient()
+			.from("tb_anfrage_journal")
+			.update({ abgeschlossen: true })
+			.eq("schluessel", schluessel);
+	} catch {
+		// Best effort: Scheitert das Update, bleibt der Schlüssel "laeuft".
+	}
 }
 
 /**
@@ -120,18 +148,17 @@ export async function anfrageAbschliessen(formData: FormData): Promise<void> {
  * Best effort: Bleibt der Schlüssel stehen, meldet der Retry "laeuft" – der
  * fehlgeschlagene Write wurde dem Benutzer bereits gemeldet.
  */
-export async function freigebenAnfrage(formData: FormData): Promise<void> {
+async function freigebenAnfrage(formData: FormData): Promise<void> {
 	const schluessel = anfrageSchluessel(formData);
 	if (schluessel === null) return;
-	const supabase = createAdminClient();
-	await supabase
-		.from("tb_anfrage_journal")
-		.delete()
-		.eq("schluessel", schluessel)
-		.then(
-			() => undefined,
-			() => undefined,
-		);
+	try {
+		await createAdminClient()
+			.from("tb_anfrage_journal")
+			.delete()
+			.eq("schluessel", schluessel);
+	} catch {
+		// Best effort: Bleibt der Schlüssel stehen, meldet ein Retry "laeuft".
+	}
 }
 
 /**
@@ -142,13 +169,13 @@ export async function freigebenAnfrage(formData: FormData): Promise<void> {
 async function aufraeumen(supabase: ReturnType<typeof createAdminClient>) {
 	if (Math.random() >= 0.01) return;
 	const vor30Tagen = new Date(Date.now() - 30 * 86400000).toISOString();
-	await supabase
-		.from("tb_anfrage_journal")
-		.delete()
-		.eq("abgeschlossen", true)
-		.lt("erstellt_am", vor30Tagen)
-		.then(
-			() => undefined,
-			() => undefined,
-		);
+	try {
+		await supabase
+			.from("tb_anfrage_journal")
+			.delete()
+			.eq("abgeschlossen", true)
+			.lt("erstellt_am", vor30Tagen);
+	} catch {
+		// Best effort: Beim nächsten Write wird es erneut versucht.
+	}
 }

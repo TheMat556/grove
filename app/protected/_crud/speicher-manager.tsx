@@ -116,7 +116,8 @@ async function ausfuehren(schluessel: string): Promise<void> {
 		state = await lauf();
 	} catch (e) {
 		// Netzwerk-/Verbindungsfehler: Journal-Eintrag bleibt für einen Retry
-		// (Knopf im Fehler-Dialog oder automatisch beim nächsten Öffnen).
+		// (Knopf im Fehler-Dialog, Online-Event oder automatisch beim nächsten
+		// Öffnen).
 		useSpeicherStore
 			.getState()
 			.statusSetzen(
@@ -160,7 +161,8 @@ function wiederholen(schluessel: string): void {
 
 /**
  * Fehler-Dialog schließen, ohne zu verwerfen: Der Journal-Eintrag bleibt
- * stehen und wird beim nächsten Öffnen automatisch wiederholt.
+ * stehen und wird beim nächsten Öffnen oder Online-Event automatisch
+ * wiederholt.
  */
 function parken(schluessel: string): void {
 	useSpeicherStore.getState().abschliessen(schluessel);
@@ -193,6 +195,20 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 		void ausstehendeWiederholen(benutzerId);
 		return () => journalBenutzerSetzen(null);
 	}, [benutzerId]);
+
+	useEffect(() => {
+		// Verbindung zurück: fehlgeschlagene, wiederholbare Requests automatisch
+		// erneut senden, ohne die App neu zu öffnen.
+		const beiOnline = () => {
+			for (const eintrag of useSpeicherStore.getState().eintraege) {
+				if (eintrag.status === "fehlgeschlagen" && !eintrag.endgueltig) {
+					wiederholen(eintrag.schluessel);
+				}
+			}
+		};
+		window.addEventListener("online", beiOnline);
+		return () => window.removeEventListener("online", beiOnline);
+	}, []);
 
 	const laufende = eintraege.some((eintrag) => eintrag.status === "laeuft");
 	const erfolgte = eintraege.filter((eintrag) => eintrag.status === "erfolgt");
@@ -273,8 +289,9 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 								{!fehler.endgueltig && (
 									<>
 										{" "}
-										Die Speicherung wird beim nächsten Öffnen der App
-										automatisch wiederholt.
+										Die Speicherung wird automatisch wiederholt, sobald die
+										Verbindung wiederhergestellt ist, oder beim nächsten Öffnen
+										der App.
 									</>
 								)}
 							</DialogDescription>

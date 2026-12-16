@@ -19,11 +19,15 @@ const [baum, kreuz] = [
 		id: "11111111-1111-4111-8111-111111111111",
 		art: "Baum",
 		bezeichnung: "Nordmanntanne",
+		von_cm: 150,
+		bis_cm: 200,
 	},
 	{
 		id: "22222222-2222-4222-8222-222222222222",
 		art: "Kreuz",
 		bezeichnung: "Kreuz Standard",
+		von_cm: 0,
+		bis_cm: 0,
 	},
 ];
 
@@ -47,6 +51,8 @@ describe("VerkaufForm", () => {
 				]}
 				produkte={[baum, kreuz]}
 				preise={{ [baum.id]: 45 }}
+				reservierungAnlegen={false}
+				onReservierungAnlegenChange={() => {}}
 			/>,
 		);
 
@@ -91,11 +97,13 @@ describe("VerkaufForm", () => {
 				produkte={[baum, kreuz]}
 				preise={{}}
 				verkauf={verkauf}
+				reservierungAnlegen={false}
+				onReservierungAnlegenChange={() => {}}
 			/>,
 		);
 
 		fireEvent.submit(
-			screen.getByRole("button", { name: "Weiter" }).closest("form")!,
+			screen.getByRole("button", { name: "Speichern" }).closest("form")!,
 		);
 
 		await waitFor(() => {
@@ -103,9 +111,89 @@ describe("VerkaufForm", () => {
 		});
 		const formData = vi.mocked(updateVerkaufAction).mock
 			.calls[0][1] as FormData;
+		expect(String(formData.get("$schluessel"))).toMatch(
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+		);
 		const positionen = JSON.parse(String(formData.get("positionen"))) as Array<{
 			kreuz_montiert: boolean;
 		}>;
 		expect(positionen[0].kreuz_montiert).toBe(true);
+	});
+
+	it("bietet Höhen der Produktgröße in 10-cm-Schritten an", () => {
+		render(
+			<VerkaufForm
+				saisonId={saisonId}
+				staende={[{ id: standId, bezeichnung: "Stand Nord" }]}
+				produkte={[baum, kreuz]}
+				preise={{}}
+				reservierungAnlegen={false}
+				onReservierungAnlegenChange={() => {}}
+			/>,
+		);
+
+		fireEvent.change(screen.getByLabelText("Produkt"), {
+			target: { value: baum.id },
+		});
+		expect(screen.getByRole("button", { name: "150 cm" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "200 cm" })).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "140 cm" }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "210 cm" }),
+		).not.toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "170 cm" }));
+		expect(screen.getByLabelText("Höhe (cm)")).toHaveValue("170");
+		expect(screen.getByRole("button", { name: "170 cm" })).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
+
+		fireEvent.change(screen.getByLabelText("Produkt"), {
+			target: { value: kreuz.id },
+		});
+		expect(
+			screen.queryByRole("button", { name: "150 cm" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("bietet Preise in 5-Euro-Schritten ±20 um die Preisempfehlung an", () => {
+		render(
+			<VerkaufForm
+				saisonId={saisonId}
+				staende={[{ id: standId, bezeichnung: "Stand Nord" }]}
+				produkte={[baum, kreuz]}
+				preise={{ [baum.id]: 45 }}
+				reservierungAnlegen={false}
+				onReservierungAnlegenChange={() => {}}
+			/>,
+		);
+
+		fireEvent.change(screen.getByLabelText("Produkt"), {
+			target: { value: baum.id },
+		});
+		expect(screen.getAllByRole("button", { name: /€/ })).toHaveLength(9);
+		expect(screen.getByRole("button", { name: /25,00/ })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /65,00/ })).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: /20,00/ }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: /70,00/ }),
+		).not.toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: /50,00/ }));
+		expect(screen.getByLabelText("Einzelpreis")).toHaveValue("50");
+		expect(screen.getByRole("button", { name: /50,00/ })).toHaveAttribute(
+			"aria-pressed",
+			"true",
+		);
+
+		fireEvent.change(screen.getByLabelText("Produkt"), {
+			target: { value: kreuz.id },
+		});
+		expect(screen.queryAllByRole("button", { name: /€/ })).toHaveLength(0);
 	});
 });

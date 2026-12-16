@@ -729,7 +729,6 @@ export type Database = {
 				Args: { p_verkauf_id: string };
 				Returns: undefined;
 			};
-			fn_anfrage_journal_aufraeumen: { Args: never; Returns: undefined };
 			fn_ist_admin: { Args: never; Returns: boolean };
 			update_verkauf_mit_positionen: {
 				Args: { p_kopf: Json; p_positionen: Json; p_verkauf_id: string };

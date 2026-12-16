@@ -1,11 +1,12 @@
 "use client";
 
 import { ArrowRight, Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { NumberField } from "@/components/ui/number-field";
 import {
 	Select,
@@ -14,10 +15,11 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { preisGesamt } from "@/lib/schemas/verkauf";
+import { preisGesamt, pruefeVerkaufFormular } from "@/lib/schemas/verkauf";
 import type { Tables } from "@/lib/supabase/database.types";
-import { eintragEntfernen, journalieren } from "../_crud/anfrage-journal";
+import { asyncFormConfig, journalFormConfig } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createVerkaufAction,
@@ -61,6 +63,34 @@ export type VerkaufZumBearbeiten = Tables<"tb_verkauf"> & {
 		| null;
 };
 
+export type VerkaufProdukt = {
+	id: string;
+	art: string;
+	bezeichnung: string;
+	von_cm: number;
+	bis_cm: number;
+};
+
+/** Volle 10-cm-Schritte innerhalb der Produktgröße. */
+function hoehenOptionen(vonCm: number, bisCm: number): number[] {
+	const start = Math.ceil(vonCm / 10) * 10;
+	if (start <= 0 || start > bisCm) return [];
+	return Array.from(
+		{ length: Math.floor((bisCm - start) / 10) + 1 },
+		(_, index) => start + index * 10,
+	);
+}
+
+/** Preise in 5-Euro-Schritten, 20 Euro um die Preisempfehlung herum. */
+function preisOptionen(referenz: number): number[] {
+	const optionen: number[] = [];
+	for (let abweichung = -20; abweichung <= 20; abweichung += 5) {
+		const preis = Math.round((referenz + abweichung) * 100) / 100;
+		if (preis >= 0) optionen.push(preis);
+	}
+	return optionen;
+}
+
 /** Bestehende Positionen als editierbare Zeilen; leere Verkäufe wie neu. */
 function zeilenAusVerkauf(verkauf?: VerkaufZumBearbeiten): Zeile[] {
 	if (!verkauf || verkauf.positionen.length === 0) return [neueZeile()];
@@ -97,13 +127,16 @@ function produktLabel(
 type VerkaufFormProps = {
 	saisonId: string;
 	staende: Array<{ id: string; bezeichnung: string }>;
-	produkte: Array<{ id: string; art: string; bezeichnung: string }>;
+	produkte: VerkaufProdukt[];
 	/** Preisempfehlung je produkt_id für die gewählte Saison. */
 	preise: Record<string, number>;
 	/** Nur im Bearbeiten-Modus: bestehender Verkauf inkl. Positionen. */
 	verkauf?: VerkaufZumBearbeiten;
 	/** Vorauswahl des Stand-Selects für neue Verkäufe (heutiger Einsatz-Stand). */
 	defaultStandId?: string;
+	/** Nach dem Speichern weiter zur Reservierung statt den Dialog zu schließen. */
+	reservierungAnlegen: boolean;
+	onReservierungAnlegenChange: (checked: boolean) => void;
 	/** Nach Erfolg: gespeicherter Verkauf für den optionalen Reservierungsschritt. */
 	onSuccess?: (state: VerkaufFormState) => void;
 };
@@ -116,42 +149,26 @@ export function VerkaufForm({
 	preise,
 	verkauf,
 	defaultStandId,
+	reservierungAnlegen,
+	onReservierungAnlegenChange,
 	onSuccess,
 }: VerkaufFormProps) {
-	const { state, isPending, submit } = useServerForm(
+	const { state, isPending, formProps } = useServerForm(
 		verkauf ? updateVerkaufAction : createVerkaufAction,
 		initialState,
 		(state) => onSuccess?.(state),
+		reservierungAnlegen
+			? journalFormConfig("verkauf", verkauf ? "update" : "create")
+			: asyncFormConfig(
+					"verkauf",
+					verkauf ? "update" : "create",
+					pruefeVerkaufFormular,
+				),
 	);
 	const [zeilen, setZeilen] = useState<Zeile[]>(() =>
 		zeilenAusVerkauf(verkauf),
 	);
-
-	// Journal des laufenden Speicherns: Wird die PWA während des Requests
-	// geschlossen (Home-Button), wiederholt der Speicher-Manager ihn beim
-	// nächsten Öffnen; der Server überspringt bereits gebuchte Verkäufe über
-	// den $schluessel (Idempotenz).
-	const schluesselRef = useRef<string | null>(null);
-
-	/** Journal-Eintrag nach jedem abgeschlossenen Request wieder entfernen. */
-	useEffect(() => {
-		const abgeschlossen =
-			state.success || state.message || state.errors !== undefined;
-		if (abgeschlossen && schluesselRef.current) {
-			eintragEntfernen(schluesselRef.current);
-		}
-	}, [state]);
-
-	function absenden(event: React.FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		const formData = new FormData(event.currentTarget);
-		schluesselRef.current = journalieren(formData, {
-			entity: "verkauf",
-			art: verkauf ? "update" : "create",
-			label: "Verkauf",
-		}).schluessel;
-		submit(formData);
-	}
+	const reservierungAnlegenId = useId();
 
 	function aendern(key: string, werte: Partial<Zeile>) {
 		setZeilen((alt) =>
@@ -170,7 +187,7 @@ export function VerkaufForm({
 	const summe = preisGesamt(positionen);
 
 	return (
-		<form onSubmit={absenden} className="flex flex-col gap-4">
+		<form {...formProps} className="flex flex-col gap-4">
 			<input type="hidden" name="saison_id" value={saisonId} />
 			{verkauf && <input type="hidden" name="id" defaultValue={verkauf.id} />}
 			<input
@@ -247,81 +264,148 @@ export function VerkaufForm({
 					</Button>
 				</div>
 
-				{zeilen.map((zeile) => (
-					<div
-						key={zeile.key}
-						className="flex flex-col gap-2 rounded-md border p-2"
-					>
-						<Field className="gap-1">
-							<FieldLabel htmlFor={`produkt-${zeile.key}`}>Produkt</FieldLabel>
-							<Select
-								items={produkte.map((produkt) => ({
-									value: produkt.id,
-									label: produktLabel(produkt, preise),
-								}))}
-								value={zeile.produkt_id || null}
-								required
-								onValueChange={(produktId) => {
-									if (!produktId) return;
-									// Preis folgt dem Produkt: Empfehlung übernehmen bzw. leeren.
-									aendern(zeile.key, {
-										produkt_id: produktId,
-										einzelpreis: preise[produktId] ?? null,
-									});
-								}}
-							>
-								<SelectTrigger id={`produkt-${zeile.key}`} className="w-full">
-									<SelectValue placeholder="Produkt wählen…" />
-								</SelectTrigger>
-								<SelectContent>
-									{produkte.map((produkt) => (
-										<SelectItem key={produkt.id} value={produkt.id}>
-											{produktLabel(produkt, preise)}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</Field>
+				{zeilen.map((zeile) => {
+					const produkt = produkte.find(
+						(option) => option.id === zeile.produkt_id,
+					);
+					const hoehen = produkt
+						? hoehenOptionen(produkt.von_cm, produkt.bis_cm)
+						: [];
+					const referenzpreis = produkt ? preise[produkt.id] : undefined;
+					const preisVorschlaege =
+						referenzpreis === undefined ? [] : preisOptionen(referenzpreis);
 
-						<div className="grid gap-2 sm:grid-cols-3">
-							{FELDER.map(([feld, label, min, step]) => (
-								<Field className="gap-1" key={feld}>
-									<FieldLabel htmlFor={`${feld}-${zeile.key}`}>
-										{label}
-									</FieldLabel>
-									<NumberField
-										id={`${feld}-${zeile.key}`}
-										min={min}
-										step={step}
-										value={zeile[feld]}
-										onValueChange={(wert) =>
-											aendern(zeile.key, { [feld]: wert } as Partial<Zeile>)
-										}
-										required
-									/>
-								</Field>
-							))}
-						</div>
+					return (
+						<div
+							key={zeile.key}
+							className="flex flex-col gap-2 rounded-md border p-2"
+						>
+							<Field className="gap-1">
+								<FieldLabel htmlFor={`produkt-${zeile.key}`}>
+									Produkt
+								</FieldLabel>
+								<Select
+									items={produkte.map((produkt) => ({
+										value: produkt.id,
+										label: produktLabel(produkt, preise),
+									}))}
+									value={zeile.produkt_id || null}
+									required
+									onValueChange={(produktId) => {
+										if (!produktId) return;
+										// Preis folgt dem Produkt: Empfehlung übernehmen bzw. leeren.
+										aendern(zeile.key, {
+											produkt_id: produktId,
+											einzelpreis: preise[produktId] ?? null,
+										});
+									}}
+								>
+									<SelectTrigger id={`produkt-${zeile.key}`} className="w-full">
+										<SelectValue placeholder="Produkt wählen…" />
+									</SelectTrigger>
+									<SelectContent>
+										{produkte.map((produkt) => (
+											<SelectItem key={produkt.id} value={produkt.id}>
+												{produktLabel(produkt, preise)}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</Field>
 
-						<div className="flex justify-end">
-							<Button
-								type="button"
-								variant="destructive"
-								size="sm"
-								aria-label="Position entfernen"
-								disabled={zeilen.length === 1}
-								onClick={() =>
-									setZeilen((alt) =>
-										alt.filter((vorhandene) => vorhandene.key !== zeile.key),
-									)
-								}
-							>
-								<Trash2 />
-								Position entfernen
-							</Button>
+							<div className="flex flex-col gap-2">
+								{FELDER.map(([feld, label, min, step]) => (
+									<Fragment key={feld}>
+										<Field className="gap-1">
+											<FieldLabel htmlFor={`${feld}-${zeile.key}`}>
+												{label}
+											</FieldLabel>
+											<NumberField
+												id={`${feld}-${zeile.key}`}
+												min={min}
+												step={step}
+												value={zeile[feld]}
+												onValueChange={(wert) =>
+													aendern(zeile.key, { [feld]: wert } as Partial<Zeile>)
+												}
+												required
+											/>
+										</Field>
+
+										{feld === "einzelpreis" && preisVorschlaege.length > 0 && (
+											<div className="flex flex-wrap items-center gap-1.5">
+												<span className="text-xs text-muted-foreground">
+													Preis:
+												</span>
+												{preisVorschlaege.map((preis) => (
+													<Button
+														key={preis}
+														type="button"
+														size="sm"
+														variant={
+															zeile.einzelpreis === preis
+																? "default"
+																: "outline"
+														}
+														aria-pressed={zeile.einzelpreis === preis}
+														onClick={() =>
+															aendern(zeile.key, { einzelpreis: preis })
+														}
+													>
+														{euroFormat.format(preis)}
+													</Button>
+												))}
+											</div>
+										)}
+
+										{feld === "hoehe_cm" && hoehen.length > 0 && (
+											<div className="flex flex-wrap items-center gap-1.5">
+												<span className="text-xs text-muted-foreground">
+													Höhe:
+												</span>
+												{hoehen.map((hoehe) => (
+													<Button
+														key={hoehe}
+														type="button"
+														size="sm"
+														variant={
+															zeile.hoehe_cm === hoehe ? "default" : "outline"
+														}
+														aria-pressed={zeile.hoehe_cm === hoehe}
+														aria-label={`${hoehe} cm`}
+														onClick={() =>
+															aendern(zeile.key, { hoehe_cm: hoehe })
+														}
+													>
+														{hoehe}
+													</Button>
+												))}
+											</div>
+										)}
+									</Fragment>
+								))}
+							</div>
+
+							<div className="flex justify-end">
+								<Button
+									type="button"
+									variant="destructive"
+									size="sm"
+									aria-label="Position entfernen"
+									disabled={zeilen.length === 1}
+									onClick={() =>
+										setZeilen((alt) =>
+											alt.filter((vorhandene) => vorhandene.key !== zeile.key),
+										)
+									}
+								>
+									<Trash2 />
+									Position entfernen
+								</Button>
+							</div>
 						</div>
-					</div>
-				))}
+					);
+				})}
 
 				<div className="flex items-center justify-between border-t pt-2">
 					<FieldError>{state.errors?.positionen?.[0]}</FieldError>
@@ -338,9 +422,22 @@ export function VerkaufForm({
 				</Alert>
 			)}
 
+			<div className="flex items-center gap-2">
+				<Switch
+					id={reservierungAnlegenId}
+					checked={reservierungAnlegen}
+					onCheckedChange={onReservierungAnlegenChange}
+				/>
+				<Label htmlFor={reservierungAnlegenId}>Reservierung anlegen</Label>
+			</div>
+
 			<Button type="submit" full="end" disabled={isPending}>
-				{isPending ? "Speichern…" : "Weiter"}
-				<ArrowRight className="size-3.5" aria-hidden />
+				{isPending
+					? "Speichern…"
+					: reservierungAnlegen
+						? "Weiter"
+						: "Speichern"}
+				{reservierungAnlegen && <ArrowRight className="size-3.5" aria-hidden />}
 			</Button>
 		</form>
 	);

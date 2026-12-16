@@ -80,11 +80,6 @@ export function journalLesen(): JournalEintrag[] {
 	return eintraege;
 }
 
-/** true = dauerhaft gespeichert (Replay nach App-Neustart möglich). */
-export function eintragHinzufuegen(eintrag: JournalEintrag): boolean {
-	return eintragSchreiben(eintrag);
-}
-
 export function eintragEntfernen(schluessel: string): void {
 	try {
 		localStorage.removeItem(PRAEFIX + schluessel);

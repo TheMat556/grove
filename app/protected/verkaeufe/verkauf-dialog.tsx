@@ -7,12 +7,16 @@ import { cn } from "@/lib/utils";
 import { CrudDialog } from "../_crud/crud-dialog";
 import { ReservierungForm } from "../reservierungen/reservierung-form";
 import type { VerkaufFormState } from "./actions";
-import { VerkaufForm, type VerkaufZumBearbeiten } from "./verkauf-form";
+import {
+	VerkaufForm,
+	type VerkaufProdukt,
+	type VerkaufZumBearbeiten,
+} from "./verkauf-form";
 
 type VerkaufDialogProps = {
 	saisonId: string;
 	staende: Array<{ id: string; bezeichnung: string }>;
-	produkte: Array<{ id: string; art: string; bezeichnung: string }>;
+	produkte: VerkaufProdukt[];
 	preise: Record<string, number>;
 	kunden: Array<{ id: string; name: string }>;
 	/** Gesetzt = Bearbeiten-Modus. */
@@ -48,6 +52,7 @@ export function VerkaufDialog({
 	> | null>(null);
 	const [positionen, setPositionen] =
 		useState<VerkaufFormState["positionen"]>(undefined);
+	const [reservierungAnlegen, setReservierungAnlegen] = useState(false);
 
 	const reservierung = verkauf?.reservierung ?? null;
 	// Beim Bearbeiten (auch nach „Zurück") die gespeicherten Werte anzeigen.
@@ -147,6 +152,7 @@ export function VerkaufDialog({
 				setSchritt("verkauf");
 				setGespeichert(null);
 				setPositionen(undefined);
+				setReservierungAnlegen(false);
 			}}
 		>
 			{(close) =>
@@ -185,7 +191,15 @@ export function VerkaufDialog({
 						preise={preise}
 						verkauf={bearbeitung}
 						defaultStandId={defaultStandId}
-						onSuccess={verkaufGespeichert}
+						reservierungAnlegen={reservierungAnlegen}
+						onReservierungAnlegenChange={setReservierungAnlegen}
+						onSuccess={(state) => {
+							if (!reservierungAnlegen) {
+								close();
+								return;
+							}
+							if (state.verkauf) verkaufGespeichert(state);
+						}}
 					/>
 				)
 			}

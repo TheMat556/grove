@@ -3,10 +3,10 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 
 /**
- * Client mit Service-Role-Key für Auth-Admin-Operationen (z. B. Profile
- * anlegen). Der Key umgeht RLS – dieses Modul darf deshalb nur serverseitig
- * importiert werden. In Client-Components scheitert der Import an
- * "server-only".
+ * Client mit Service-Role-Key für Service-Role-Aufgaben: Profile anlegen
+ * (auth.admin) und das Anfrage-Journal der Hintergrund-Speicherungen. Der Key
+ * umgeht RLS – dieses Modul darf deshalb nur serverseitig importiert werden.
+ * In Client-Components scheitert der Import an "server-only".
  */
 export function createAdminClient() {
 	const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -14,7 +14,7 @@ export function createAdminClient() {
 
 	if (!url || !serviceKey) {
 		throw new Error(
-			"SUPABASE_SERVICE_ROLE_KEY fehlt – Profile können nur mit Service-Role-Key angelegt werden.",
+			"SUPABASE_SERVICE_ROLE_KEY fehlt – Profile anlegen und Speichern benötigen den Service-Role-Key.",
 		);
 	}
 

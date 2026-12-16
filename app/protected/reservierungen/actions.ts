@@ -2,12 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import {
-	anfrageAbschliessen,
-	beansprucheAnfrage,
-	beanspruchungsAntwort,
-	freigebenAnfrage,
-} from "@/lib/data/anfrage-journal";
+import { mitAnfrage } from "@/lib/data/anfrage-journal";
 import { createKunde } from "@/lib/data/kunde";
 import {
 	createReservierungMitProfil,
@@ -17,12 +12,10 @@ import {
 } from "@/lib/data/reservierung";
 import { assertDarfAendern } from "@/lib/data/session";
 import { uuidSchema } from "@/lib/schemas/common";
-import { kundeFormInput, kundeInsertSchema } from "@/lib/schemas/kunde";
 import {
-	NEUER_KUNDE_PLATZHALTER,
-	reservierungCreateSchema,
 	reservierungFormInput,
 	reservierungInsertSchema,
+	validiereReservierungFormular,
 } from "@/lib/schemas/reservierung";
 import {
 	createEntityActions,
@@ -44,90 +37,60 @@ async function createReservierungAction(
 	_prevState: ReservierungFormState,
 	formData: FormData,
 ): Promise<ReservierungFormState> {
-	// Replay-Schutz zuerst, vor der zeitabhängigen Validierung: Ist diese
-	// Reservierung bereits angelegt (Replay nach App-Neustart), muss sie als
-	// Erfolg zurückkommen – auch wenn das geplante Datum inzwischen in der
-	// Vergangenheit liegt und die Prüfung deshalb fehlschlagen würde.
-	const beanspruchung = beanspruchungsAntwort(
-		await beansprucheAnfrage(formData),
-	);
-	if (beanspruchung) return beanspruchung;
-
+	// Der Replay-Schutz in mitAnfrage greift vor der Validierung: Ist diese
+	// Reservierung bereits angelegt, ist sie Erfolg – auch wenn das geplante
+	// Datum inzwischen in der Vergangenheit liegt.
 	const verkaufId = uuidSchema.safeParse(formData.get("verkauf_id"));
-	// Inline-Panel „Neuer Kunde": ein Klick auf „Reservierung anlegen" legt den
-	// Kunden mit an, statt erst „Kunde anlegen" zu verlangen.
-	const neuerKunde = formData.get("neuer_kunde") === "1";
+	const antwort = await mitAnfrage(formData, async () => {
+		// Inline-Panel „Neuer Kunde": ein Klick auf „Reservierung anlegen" legt den
+		// Kunden mit an, statt erst „Kunde anlegen" zu verlangen.
+		const validierung = validiereReservierungFormular(formData);
+		if (!validierung.ok) return { errors: validierung.errors };
 
-	const kundeParsed = neuerKunde
-		? kundeInsertSchema.safeParse(kundeFormInput(formData))
-		: null;
+		let neuerKundeDatensatz: { id: string; name: string } | undefined;
+		if (validierung.kunde) {
+			try {
+				neuerKundeDatensatz = await createKunde(validierung.kunde);
+			} catch (e) {
+				return {
+					message:
+						e instanceof Error
+							? e.message
+							: "Kunde konnte nicht angelegt werden.",
+				};
+			}
+		}
 
-	const parsed = reservierungCreateSchema.safeParse(
-		reservierungFormInput(
-			formData,
-			neuerKunde ? NEUER_KUNDE_PLATZHALTER : undefined,
-		),
-	);
+		const daten = neuerKundeDatensatz
+			? { ...validierung.data, kunde_id: neuerKundeDatensatz.id }
+			: validierung.data;
 
-	const kundeFehler =
-		kundeParsed && !kundeParsed.success
-			? (kundeParsed.error.flatten().fieldErrors as Record<string, string[]>)
-			: undefined;
-	const reservierungFehler = !parsed.success
-		? (parsed.error.flatten().fieldErrors as Record<string, string[]>)
-		: undefined;
-
-	// Beide Formulare zusammen melden, damit ein Klick alle Fehler zeigt.
-	if (!parsed.success || kundeFehler) {
-		// Nichts geschrieben: Beanspruchung freigeben, damit der korrigierte
-		// nächste Versuch nicht an ihr hängt.
-		await freigebenAnfrage(formData);
-		return { errors: { ...reservierungFehler, ...kundeFehler } };
-	}
-
-	let neuerKundeDatensatz: { id: string; name: string } | undefined;
-	if (kundeParsed?.success) {
 		try {
-			neuerKundeDatensatz = await createKunde(kundeParsed.data);
+			await assertDarfAendern();
+			if (verkaufId.success) {
+				await createReservierungMitVerkauf(daten, verkaufId.data);
+			} else {
+				await createReservierungMitProfil(daten);
+			}
 		} catch (e) {
-			await freigebenAnfrage(formData);
 			return {
 				message:
 					e instanceof Error
 						? e.message
-						: "Kunde konnte nicht angelegt werden.",
+						: "Reservierung konnte nicht angelegt werden.",
+				// Kunde ist bereits angelegt: Auswahl im Formular nachziehen, damit ein
+				// zweiter Klick keinen doppelten Kunden erzeugt.
+				kunde: neuerKundeDatensatz,
 			};
 		}
+
+		return { success: true };
+	});
+	if ("success" in antwort) {
+		revalidatePath("/protected/reservierungen");
+		if (verkaufId.success) revalidatePath("/protected/verkaeufe");
 	}
-
-	const daten = neuerKundeDatensatz
-		? { ...parsed.data, kunde_id: neuerKundeDatensatz.id }
-		: parsed.data;
-
-	try {
-		await assertDarfAendern();
-		if (verkaufId.success) {
-			await createReservierungMitVerkauf(daten, verkaufId.data);
-		} else {
-			await createReservierungMitProfil(daten);
-		}
-	} catch (e) {
-		await freigebenAnfrage(formData);
-		return {
-			message:
-				e instanceof Error
-					? e.message
-					: "Reservierung konnte nicht angelegt werden.",
-			// Kunde ist bereits angelegt: Auswahl im Formular nachziehen, damit ein
-			// zweiter Klick keinen doppelten Kunden erzeugt.
-			kunde: neuerKundeDatensatz,
-		};
-	}
-
-	await anfrageAbschliessen(formData);
-	revalidatePath("/protected/reservierungen");
-	if (verkaufId.success) revalidatePath("/protected/verkaeufe");
-	return { success: true };
+	return antwort;
 }
 
 const {

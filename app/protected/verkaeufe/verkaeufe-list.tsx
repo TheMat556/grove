@@ -40,6 +40,7 @@ import {
 	versandLabel,
 } from "./format";
 import { VerkaufDialog } from "./verkauf-dialog";
+import type { VerkaufProdukt } from "./verkauf-form";
 import { VerkaufUebersichtDialog } from "./verkauf-uebersicht-dialog";
 
 const VERKAEUFE_FILTER_KEYS = ["stand", "reservierung"] as const;
@@ -151,7 +152,7 @@ export async function VerkaeufeFilter({
 type VerkaeufeListProps = {
 	saisonId: string;
 	staende: Array<{ id: string; bezeichnung: string }>;
-	produkte: Array<{ id: string; art: string; bezeichnung: string }>;
+	produkte: VerkaufProdukt[];
 	preise: Record<string, number>;
 	kunden: Array<{ id: string; name: string }>;
 	searchParams: Promise<SuchParams>;

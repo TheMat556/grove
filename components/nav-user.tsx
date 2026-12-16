@@ -17,7 +17,6 @@ import {
 	SidebarMenuItem,
 	useSidebar,
 } from "@/components/ui/sidebar";
-import { seitenCacheLeeren } from "@/lib/pwa-cache";
 import { createClient } from "@/lib/supabase/client";
 
 type NavUserProps = {
@@ -53,9 +52,6 @@ export function NavUser({ user }: NavUserProps) {
 	const signOut = async () => {
 		const supabase = createClient();
 		await supabase.auth.signOut();
-		// Zwischengespeicherte Seiten enthalten Kontodaten: nach dem Abmelden
-		// dürfen sie nicht mehr aus dem Service-Worker-Cache kommen.
-		await seitenCacheLeeren();
 		router.push("/auth/login");
 	};
 
