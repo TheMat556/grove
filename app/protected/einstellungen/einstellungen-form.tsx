@@ -16,7 +16,7 @@ import {
 	einstellungenFormInput,
 	einstellungenUpdateSchema,
 } from "@/lib/schemas/einstellungen";
-import { asyncFormConfig, pruefeMit } from "../_crud/async-form";
+import { formConfig, pruefeMit } from "../_crud/async-form";
 import type { EntityFormState } from "../_crud/entity-actions";
 import { useServerForm } from "../_crud/use-server-form";
 import { updateEinstellungenAction } from "./actions";
@@ -36,7 +36,7 @@ export function EinstellungenForm({ einstellungen }: EinstellungenFormProps) {
 		updateEinstellungenAction,
 		initialState,
 		undefined,
-		asyncFormConfig(
+		formConfig(
 			"einstellungen",
 			"update",
 			pruefeMit(einstellungenUpdateSchema, einstellungenFormInput),

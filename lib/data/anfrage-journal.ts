@@ -19,31 +19,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * Tabelle für anon/authenticated über die API geschlossen.
  */
 
-/** Ergebnis einer Beanspruchung. */
-type Beanspruchung =
-	/** Erste Beanspruchung: Der Aufrufer darf den Write ausführen. */
-	| "ausfuehren"
-	/** Der Write wurde bereits vollständig ausgeführt (Replay -> Erfolg). */
-	| "erledigt"
-	/** Der Schlüssel ist beansprucht, aber (noch) nicht abgeschlossen. */
-	| "laeuft";
-
 /** Meldung für "laeuft": retryable, kein Erfolg, kein endgültiger Fehler. */
 const LAEUFT_MELDUNG =
 	"Diese Speicherung läuft noch. Bitte kurz warten und erneut versuchen.";
-
-/**
- * Kurzform für Server-Actions: null = Write ausführen, sonst die fertige
- * Antwort für das Formular (Erfolg beim Replay, Warten bei offener
- * Beanspruchung).
- */
-function beanspruchungsAntwort(
-	beanspruchung: Beanspruchung,
-): { success: true } | { message: string } | null {
-	if (beanspruchung === "erledigt") return { success: true };
-	if (beanspruchung === "laeuft") return { message: LAEUFT_MELDUNG };
-	return null;
-}
 
 /** Liest den $schluessel aus einem FormData (oder null ohne Schlüssel). */
 function anfrageSchluessel(formData: FormData): string | null {
@@ -53,11 +31,14 @@ function anfrageSchluessel(formData: FormData): string | null {
 
 /**
  * Beansprucht den $schluessel aus dem FormData. Ohne Schlüssel (direkte
- * Aufrufe, Tests) wird immer "ausfuehren" geliefert.
+ * Aufrufe, Tests) oder beim ersten Beanspruchen ist die Antwort null und der
+ * Write wird ausgeführt; sonst ist es die fertige Antwort für das Formular.
  */
-async function beansprucheAnfrage(formData: FormData): Promise<Beanspruchung> {
+async function beansprucheAnfrage(
+	formData: FormData,
+): Promise<{ success: true } | { message: string } | null> {
 	const schluessel = anfrageSchluessel(formData);
-	if (schluessel === null) return "ausfuehren";
+	if (schluessel === null) return null;
 
 	const supabase = createAdminClient();
 	const { error } = await supabase
@@ -66,7 +47,7 @@ async function beansprucheAnfrage(formData: FormData): Promise<Beanspruchung> {
 
 	if (!error) {
 		await aufraeumen(supabase);
-		return "ausfuehren";
+		return null;
 	}
 
 	// Unique-Verstoß: der Schlüssel existiert schon. Entscheidend ist, ob der
@@ -89,7 +70,7 @@ async function beansprucheAnfrage(formData: FormData): Promise<Beanspruchung> {
 		);
 	}
 
-	return data?.abgeschlossen ? "erledigt" : "laeuft";
+	return data?.abgeschlossen ? { success: true } : { message: LAEUFT_MELDUNG };
 }
 
 /**
@@ -104,9 +85,7 @@ export async function mitAnfrage<
 	formData: FormData,
 	schreibe: () => Promise<T>,
 ): Promise<T | { success: true } | { message: string }> {
-	const beanspruchung = beanspruchungsAntwort(
-		await beansprucheAnfrage(formData),
-	);
+	const beanspruchung = await beansprucheAnfrage(formData);
 	if (beanspruchung) return beanspruchung;
 
 	try {

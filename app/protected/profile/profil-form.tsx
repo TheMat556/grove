@@ -15,7 +15,7 @@ import {
 	ROLLE_LABELS,
 	rolleLabel,
 } from "@/lib/schemas/profil";
-import { asyncFormConfig, pruefeMit } from "../_crud/async-form";
+import { formConfig, pruefeMit } from "../_crud/async-form";
 import { selectClasses } from "../_crud/select-classes";
 import { useServerForm } from "../_crud/use-server-form";
 import {
@@ -60,7 +60,7 @@ export function ProfilForm({
 		// Schließen wäre dort falsch.
 		mode === "edit" ? onSuccess : undefined,
 		mode === "edit"
-			? asyncFormConfig(
+			? formConfig(
 					"profil",
 					"update",
 					pruefeMit(profilUpdateSchema, profilFormInput),

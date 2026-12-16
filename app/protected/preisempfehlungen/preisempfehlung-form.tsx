@@ -16,7 +16,7 @@ import {
 	preisempfehlungFormInput,
 	preisempfehlungInsertSchema,
 } from "@/lib/schemas/preisempfehlung";
-import { asyncFormConfig, pruefeMit } from "../_crud/async-form";
+import { formConfig, pruefeMit } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createPreisempfehlungAction,
@@ -48,7 +48,7 @@ export function PreisempfehlungForm({
 			: updatePreisempfehlungAction,
 		initialState,
 		onSuccess,
-		asyncFormConfig(
+		formConfig(
 			"preisempfehlung",
 			mode === "create" ? "create" : "update",
 			pruefeMit(preisempfehlungInsertSchema, preisempfehlungFormInput),

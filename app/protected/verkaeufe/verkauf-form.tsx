@@ -4,6 +4,7 @@ import { ArrowRight, Plus, Trash2 } from "lucide-react";
 import { Fragment, useId, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,11 +16,10 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { preisGesamt, pruefeVerkaufFormular } from "@/lib/schemas/verkauf";
 import type { Tables } from "@/lib/supabase/database.types";
-import { asyncFormConfig, journalFormConfig } from "../_crud/async-form";
+import { formConfig } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createVerkaufAction,
@@ -157,13 +157,11 @@ export function VerkaufForm({
 		verkauf ? updateVerkaufAction : createVerkaufAction,
 		initialState,
 		(state) => onSuccess?.(state),
-		reservierungAnlegen
-			? journalFormConfig("verkauf", verkauf ? "update" : "create")
-			: asyncFormConfig(
-					"verkauf",
-					verkauf ? "update" : "create",
-					pruefeVerkaufFormular,
-				),
+		formConfig(
+			"verkauf",
+			verkauf ? "update" : "create",
+			reservierungAnlegen ? undefined : pruefeVerkaufFormular,
+		),
 	);
 	const [zeilen, setZeilen] = useState<Zeile[]>(() =>
 		zeilenAusVerkauf(verkauf),
@@ -423,7 +421,7 @@ export function VerkaufForm({
 			)}
 
 			<div className="flex items-center gap-2">
-				<Switch
+				<Checkbox
 					id={reservierungAnlegenId}
 					checked={reservierungAnlegen}
 					onCheckedChange={onReservierungAnlegenChange}

@@ -9,7 +9,7 @@ import {
 	useState,
 } from "react";
 import { eintragEntfernen, journalieren } from "./anfrage-journal";
-import type { AsyncFormConfig, JournalFormConfig } from "./async-form";
+import type { FormConfig } from "./async-form";
 import type { EntityFormState } from "./entity-actions";
 import { speichereAsync } from "./speicher-manager";
 
@@ -38,7 +38,7 @@ export function useServerForm<S extends EntityFormState>(
 	action: (prevState: S, formData: FormData) => Promise<EntityFormState>,
 	initialState: S,
 	onSuccess?: (state: S) => void,
-	config?: AsyncFormConfig | JournalFormConfig,
+	config?: FormConfig,
 ) {
 	// Casts nur, weil create- und update-Action eines Entity unterschiedlich
 	// schmale Zustandstypen liefern; zur Laufzeit ist es dieselbe Funktion.
@@ -64,7 +64,9 @@ export function useServerForm<S extends EntityFormState>(
 	});
 
 	// Die Async-Konfiguration ist die mit clientseitiger Prüfung.
-	const asynchron = config && "pruefen" in config ? config : undefined;
+	const asynchron = config?.pruefen
+		? { ...config, pruefen: config.pruefen }
+		: undefined;
 	// Blockierender Modus (auch der Fallback): Erfolg kommt vom Server.
 	const blockierend = !asynchron || !asynchronAktiv;
 	// Journal-Schlüssel eines blockierenden, journalierten Laufs.
@@ -108,11 +110,7 @@ export function useServerForm<S extends EntityFormState>(
 			return;
 		}
 
-		const journal = journalieren(formData, {
-			entity: asynchron.entity,
-			art: asynchron.art,
-			label: asynchron.label,
-		});
+		const journal = journalieren(formData, asynchron);
 		if (!journal.dauerhaft) {
 			// Ohne dauerhaften Journal-Eintrag gäbe es keinen Replay nach einem
 			// App-Neustart: blockierend speichern, damit der Write nicht
@@ -135,7 +133,7 @@ export function useServerForm<S extends EntityFormState>(
 			) => Promise<EntityFormState>,
 			formData,
 			art: asynchron.art,
-			label: asynchron.label,
+			entity: asynchron.entity,
 			schluessel: journal.schluessel,
 		}).finally(() => {
 			eingereicht.current = false;

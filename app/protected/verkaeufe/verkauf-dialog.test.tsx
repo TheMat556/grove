@@ -134,7 +134,7 @@ async function verkaufSpeichern({
 	});
 	if (mitReservierung) {
 		fireEvent.click(
-			screen.getByRole("switch", { name: "Reservierung anlegen" }),
+			screen.getByRole("checkbox", { name: "Reservierung anlegen" }),
 		);
 	}
 	fireEvent.submit(
@@ -186,7 +186,7 @@ describe("VerkaufDialog", () => {
 				?.querySelector('[aria-current="step"]'),
 		).toHaveTextContent("1");
 
-		const reservierungAnlegen = screen.getByRole("switch", {
+		const reservierungAnlegen = screen.getByRole("checkbox", {
 			name: "Reservierung anlegen",
 		});
 		expect(reservierungAnlegen).toHaveAttribute("aria-checked", "false");
@@ -350,7 +350,7 @@ describe("VerkaufDialog", () => {
 			).toBeInTheDocument();
 		});
 		expect(
-			screen.getByRole("switch", { name: "Reservierung anlegen" }),
+			screen.getByRole("checkbox", { name: "Reservierung anlegen" }),
 		).toHaveAttribute("aria-checked", "false");
 	});
 });

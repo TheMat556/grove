@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	type AnfrageArt,
@@ -6,6 +7,7 @@ import {
 	journalieren,
 	journalLesen,
 } from "./anfrage-journal";
+import type { EntityName } from "./async-form";
 import type { FormAktion } from "./entity-actions";
 import {
 	SpeicherFeedback,
@@ -28,23 +30,23 @@ function storeLeeren() {
 }
 
 /** Wie im Formular: erst journalieren, dann mit dem Schlüssel speichern. */
-function speichere(options: {
+function speichere({
+	action,
+	formData,
+	entity,
+	art,
+}: {
 	action: FormAktion;
 	formData: FormData;
-	entity: string;
+	entity: EntityName;
 	art: AnfrageArt;
-	label: string;
 }): Promise<void> {
-	const { schluessel } = journalieren(options.formData, {
-		entity: options.entity,
-		art: options.art,
-		label: options.label,
-	});
+	const { schluessel } = journalieren(formData, { entity, art });
 	return speichereAsync({
-		action: options.action,
-		formData: options.formData,
-		art: options.art,
-		label: options.label,
+		action,
+		formData,
+		art,
+		entity,
 		schluessel,
 	});
 }
@@ -56,12 +58,10 @@ describe("Anfrage-Journal (localStorage)", () => {
 		const a = journalieren(new FormData(), {
 			entity: "kunde",
 			art: "create",
-			label: "Kunde",
 		}).schluessel;
 		const b = journalieren(new FormData(), {
 			entity: "produkt",
 			art: "update",
-			label: "Produkt",
 		}).schluessel;
 
 		expect(journalLesen()).toHaveLength(2);
@@ -88,7 +88,6 @@ describe("speichereAsync", () => {
 				formData,
 				entity: "kunde",
 				art: "create",
-				label: "Kunde",
 			});
 		});
 
@@ -114,7 +113,6 @@ describe("speichereAsync", () => {
 				formData: new FormData(),
 				entity: "kunde",
 				art: "create",
-				label: "Kunde",
 			});
 		});
 
@@ -136,7 +134,6 @@ describe("speichereAsync", () => {
 				formData: new FormData(),
 				entity: "kunde",
 				art: "create",
-				label: "Kunde",
 			});
 		});
 
@@ -159,7 +156,6 @@ describe("speichereAsync", () => {
 				formData: new FormData(),
 				entity: "kunde",
 				art: "create",
-				label: "Kunde",
 			});
 		});
 
@@ -183,7 +179,6 @@ describe("SpeicherFeedback", () => {
 				formData: new FormData(),
 				entity: "kunde",
 				art: "create",
-				label: "Kunde",
 			});
 		});
 
@@ -213,7 +208,6 @@ describe("SpeicherFeedback", () => {
 				formData: new FormData(),
 				entity: "kunde",
 				art: "create",
-				label: "Kunde",
 			});
 		});
 
@@ -247,7 +241,6 @@ describe("SpeicherFeedback", () => {
 				formData: new FormData(),
 				entity: "kunde",
 				art: "create",
-				label: "Kunde",
 			});
 		});
 
@@ -263,6 +256,23 @@ describe("SpeicherFeedback", () => {
 			await screen.findByRole("heading", { name: "Gespeichert" }),
 		).toBeInTheDocument();
 		expect(action).toHaveBeenCalledTimes(2);
+		expect(journalLesen()).toHaveLength(0);
+	});
+
+	it("wiederholt offene Requests beim Mount unter StrictMode genau einmal", async () => {
+		vi.mocked(createKundeAction).mockClear();
+		journalieren(new FormData(), { entity: "kunde", art: "create" });
+
+		render(
+			<StrictMode>
+				<SpeicherFeedback />
+			</StrictMode>,
+		);
+
+		expect(
+			await screen.findByRole("heading", { name: "Gespeichert" }),
+		).toBeInTheDocument();
+		expect(createKundeAction).toHaveBeenCalledTimes(1);
 		expect(journalLesen()).toHaveLength(0);
 	});
 });

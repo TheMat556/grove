@@ -10,7 +10,7 @@ import {
 	standMitStandortFormInput,
 	standMitStandortSchema,
 } from "@/lib/schemas/stand";
-import { asyncFormConfig, pruefeMit } from "../_crud/async-form";
+import { formConfig, pruefeMit } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createStandAction,
@@ -32,7 +32,7 @@ export function StandForm({ mode, stand, onSuccess }: StandFormProps) {
 		mode === "create" ? createStandAction : updateStandAction,
 		initialState,
 		onSuccess,
-		asyncFormConfig(
+		formConfig(
 			"stand",
 			mode === "create" ? "create" : "update",
 			pruefeMit(standMitStandortSchema, standMitStandortFormInput),

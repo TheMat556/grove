@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2, LoaderCircle, TriangleAlert } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +17,7 @@ import {
 	journalBenutzerSetzen,
 	journalLesen,
 } from "./anfrage-journal";
+import { ENTITY_LABEL, type EntityName } from "./async-form";
 import type { EntityFormState, FormAktion } from "./entity-actions";
 import { wiederholeAnfrageAction } from "./wiederholen";
 
@@ -92,15 +93,15 @@ export async function speichereAsync(options: {
 	action: FormAktion;
 	formData: FormData;
 	art: AnfrageArt;
-	label: string;
+	entity: EntityName;
 	schluessel: string;
 }): Promise<void> {
-	const { action, formData, art, label, schluessel } = options;
+	const { action, formData, art, entity, schluessel } = options;
 
 	laeufe.set(schluessel, () => action({}, formData));
 	useSpeicherStore.getState().hinzufuegen({
 		schluessel,
-		meldung: erfolgsMeldung(label, art),
+		meldung: erfolgsMeldung(ENTITY_LABEL[entity], art),
 		status: "laeuft",
 	});
 	await ausfuehren(schluessel);
@@ -184,12 +185,17 @@ function verwerfen(schluessel: string): void {
  */
 export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 	const eintraege = useSpeicherStore((state) => state.eintraege);
+	const replayFuer = useRef<string | null>(null);
 
 	useEffect(() => {
 		// Einträge und Läufe gehören zum angemeldeten Konto: Bei einem Wechsel
 		// wird der In-Memory-Zustand verworfen, statt fremde Requests unter
-		// dieser Anmeldung weiterzuschicken.
+		// dieser Anmeldung weiterzuschicken. Der Ref überspringt den zweiten
+		// StrictMode-Durchlauf desselben Kontos.
 		journalBenutzerSetzen(benutzerId ?? null);
+		const konto = benutzerId ?? "";
+		if (replayFuer.current === konto) return () => journalBenutzerSetzen(null);
+		replayFuer.current = konto;
 		laeufe.clear();
 		useSpeicherStore.setState({ eintraege: [] });
 		void ausstehendeWiederholen(benutzerId);
@@ -329,19 +335,8 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 	);
 }
 
-/**
- * Einmal pro Konto und App-Start: abgebrochene Requests wiederholen (Replay).
- * Die kurze Sperre verhindert den Doppellauf durch den StrictMode-Doppel-Mount,
- * blockiert aber keinen echten Neustart oder Kontowechsel.
- */
-const wiederholtUm = new Map<string, number>();
-const REPLAY_SPERRE_MS = 5000;
-
+/** Abgebrochene Requests wiederholen (Replay). */
 async function ausstehendeWiederholen(benutzerId?: string): Promise<void> {
-	const konto = benutzerId ?? "";
-	if (Date.now() - (wiederholtUm.get(konto) ?? 0) < REPLAY_SPERRE_MS) return;
-	wiederholtUm.set(konto, Date.now());
-
 	// Fremde Einträge nicht unter dieser Anmeldung schreiben: Sie bleiben
 	// liegen, bis sich das ursprüngliche Konto wieder anmeldet.
 	const ausstehend = journalLesen().filter(
@@ -364,7 +359,7 @@ async function ausstehendeWiederholen(benutzerId?: string): Promise<void> {
 		);
 		useSpeicherStore.getState().hinzufuegen({
 			schluessel: eintrag.schluessel,
-			meldung: erfolgsMeldung(eintrag.label, eintrag.art),
+			meldung: erfolgsMeldung(ENTITY_LABEL[eintrag.entity], eintrag.art),
 			status: "laeuft",
 		});
 		await ausfuehren(eintrag.schluessel);

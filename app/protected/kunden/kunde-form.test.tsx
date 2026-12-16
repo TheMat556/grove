@@ -5,7 +5,7 @@ const { speichereAsync } = vi.hoisted(() => ({
 	speichereAsync: vi.fn(
 		(_options: {
 			art: string;
-			label: string;
+			entity: string;
 			schluessel: string;
 			formData: FormData;
 		}) => Promise.resolve(),
@@ -66,7 +66,7 @@ describe("KundeForm", () => {
 		expect(speichereAsync).toHaveBeenCalledTimes(1);
 		const options = vi.mocked(speichereAsync).mock.calls[0][0];
 		expect(options.art).toBe("create");
-		expect(options.label).toBe("Kunde");
+		expect(options.entity).toBe("kunde");
 		// Der Speicherung müssen dieselben Werte erreichen, die im Formular stehen.
 		expect(options.formData.get("plz")).toBe("3100");
 		expect(options.formData.get("name")).toBe("Familie Huber");

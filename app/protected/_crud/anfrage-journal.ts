@@ -14,16 +14,16 @@
  *
  * Reines Browser-Modul: nur aus Client-Komponenten verwenden.
  */
+import type { EntityName } from "./async-form";
+
 export type AnfrageArt = "create" | "update";
 
 export type JournalEintrag = {
 	/** Idempotenz-Schlüssel; identisch mit $schluessel im FormData. */
 	schluessel: string;
 	/** Registry-Schlüssel der Server-Action (siehe wiederholen.ts). */
-	entity: string;
+	entity: EntityName;
 	art: AnfrageArt;
-	/** Anzeigename für Meldungen, z. B. "Kunde". */
-	label: string;
 	/** Formularfelder inkl. $schluessel für die Wiederholung. */
 	felder: Record<string, string>;
 	/** Konto, das den Request gestellt hat: fremde Einträge werden nicht wiederholt. */
@@ -51,14 +51,15 @@ export function journalBenutzerSetzen(benutzerId: string | null): void {
  */
 export function journalieren(
 	formData: FormData,
-	meta: { entity: string; art: AnfrageArt; label: string },
+	meta: { entity: EntityName; art: AnfrageArt },
 ): { schluessel: string; dauerhaft: boolean } {
 	const schluessel = crypto.randomUUID();
 	formData.set("$schluessel", schluessel);
 	const felder = Object.fromEntries(formData) as Record<string, string>;
 	const dauerhaft = eintragSchreiben({
 		schluessel,
-		...meta,
+		entity: meta.entity,
+		art: meta.art,
 		felder,
 		benutzer: aktuellerBenutzer ?? undefined,
 	});

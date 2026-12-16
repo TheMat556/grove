@@ -28,7 +28,7 @@ import {
 	reservierungInsertSchema,
 } from "@/lib/schemas/reservierung";
 import type { Tables } from "@/lib/supabase/database.types";
-import { asyncFormConfig, pruefeMit } from "../_crud/async-form";
+import { formConfig, pruefeMit } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import { createKundeAction, type KundeFormState } from "../kunden/actions";
 import { KundeFelder, type KundeWerte } from "../kunden/kunde-felder";
@@ -90,7 +90,7 @@ export function ReservierungForm({
 		initialState,
 		onSuccess,
 		// Create prüft kombiniert: Reservierung plus offenes Inline-Kunden-Panel.
-		asyncFormConfig(
+		formConfig(
 			"reservierung",
 			mode === "create" ? "create" : "update",
 			mode === "create"
