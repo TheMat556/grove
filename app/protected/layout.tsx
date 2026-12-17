@@ -57,8 +57,8 @@ export default function ProtectedLayout({
 				>
 					{children}
 				</div>
-				{/* Globales Feedback der Hintergrund-Speicherungen (Erfolgs-/Fehler-
-				    Dialog, „Speichert…"-Hinweis) und Replay abgebrochener Requests. */}
+				{/* Globales Feedback der Hintergrund-Speicherungen (Speicher-Pills,
+				    Fehler-Dialog) und Replay abgebrochener Requests. */}
 				<Suspense fallback={null}>
 					<SpeicherFeedbackMitKonto />
 				</Suspense>
