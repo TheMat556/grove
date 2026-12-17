@@ -66,7 +66,6 @@ async function createReservierungAction(
 			: validierung.data;
 
 		try {
-			await assertDarfAendern();
 			if (verkaufId.success) {
 				await createReservierungMitVerkauf(daten, verkaufId.data);
 			} else {

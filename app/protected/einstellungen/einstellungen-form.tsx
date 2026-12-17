@@ -91,6 +91,12 @@ export function EinstellungenForm({ einstellungen }: EinstellungenFormProps) {
 				</Alert>
 			)}
 
+			{state.success && (
+				<p className="text-sm text-muted-foreground">
+					Einstellungen gespeichert.
+				</p>
+			)}
+
 			<Button type="submit" disabled={isPending} className="self-start">
 				{isPending ? "Speichern…" : "Einstellungen speichern"}
 			</Button>

@@ -1,4 +1,5 @@
 import "server-only";
+import { assertDarfAendern } from "@/lib/data/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -85,6 +86,11 @@ export async function mitAnfrage<
 	formData: FormData,
 	schreibe: () => Promise<T>,
 ): Promise<T | { success: true } | { message: string }> {
+	try {
+		await assertDarfAendern();
+	} catch (e) {
+		return { message: e instanceof Error ? e.message : "Keine Berechtigung." };
+	}
 	const beanspruchung = await beansprucheAnfrage(formData);
 	if (beanspruchung) return beanspruchung;
 

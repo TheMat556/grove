@@ -95,7 +95,7 @@ export function useServerForm<S extends EntityFormState>(
 	const [laeuft, setLaeuft] = useState(false);
 
 	const submit = (formData: FormData) => {
-		if (!asynchron) {
+		if (blockierend) {
 			if (config) {
 				journalSchluessel.current = journalieren(formData, config).schluessel;
 			}

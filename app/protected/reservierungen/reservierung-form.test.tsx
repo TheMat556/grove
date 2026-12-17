@@ -103,7 +103,10 @@ const verkaufId = "44444444-4444-4444-8444-444444444444";
 const neuerKundeId = "55555555-5555-4555-8555-555555555555";
 
 function renderForm(
-	props: { verkaeufe?: Array<{ id: string; label: string }> } = {},
+	props: {
+		verkaeufe?: Array<{ id: string; label: string }>;
+		onSuccess?: () => void;
+	} = {},
 ) {
 	render(
 		<ReservierungForm
@@ -147,6 +150,10 @@ async function gesendeteFormData() {
 describe("ReservierungForm", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		vi.mocked(createReservierungAction)
+			.mockReset()
+			.mockResolvedValue({ success: true });
+		vi.mocked(createKundeAction).mockReset().mockResolvedValue({});
 		// Hintergrund-Speicherungen (Journal + Feedback-Store) je Test leeren.
 		localStorage.clear();
 		useSpeicherStore.setState({ eintraege: [] });
@@ -488,7 +495,12 @@ describe("ReservierungForm", () => {
 	});
 
 	it("sendet beim „Reservierung anlegen“ den Inline-Kunden mit", async () => {
-		renderForm();
+		const laufend = Promise.withResolvers<never>();
+		vi.mocked(createReservierungAction).mockReturnValueOnce(
+			laufend.promise as never,
+		);
+		const onSuccess = vi.fn();
+		renderForm({ onSuccess });
 
 		fireEvent.change(screen.getByLabelText("Kunde"), {
 			target: { value: "__anlegen__" },
@@ -522,6 +534,11 @@ describe("ReservierungForm", () => {
 		expect(formData.get("telefon")).toBe("+43 664 1234567");
 		expect(formData.get("plz")).toBe("3100");
 		expect(formData.get("adresse")).toBe("Hauptstraße 1");
+		// Mit neuem Kunden bleibt der Submit blockierend: erst die Server-Antwort
+		// liefert die Kunden-id für den Folgeschritt.
+		expect(onSuccess).not.toHaveBeenCalled();
+		laufend.resolve({ success: true } as never);
+		await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
 	});
 
 	it("zeigt Feldfehler aus dem Reservierungs-Submit im Inline-Kundenformular", async () => {

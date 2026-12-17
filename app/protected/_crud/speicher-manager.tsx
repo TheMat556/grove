@@ -14,6 +14,7 @@ import {
 import {
 	type AnfrageArt,
 	eintragEntfernen,
+	journalBenutzer,
 	journalBenutzerSetzen,
 	journalLesen,
 } from "./anfrage-journal";
@@ -81,6 +82,9 @@ export const useSpeicherStore = create<{
  * außerhalb des Zustands – Action-Referenzen sind nicht serialisierbar.
  */
 const laeufe = new Map<string, () => Promise<EntityFormState>>();
+
+/** Weggeklickte Fehler, die beim Online-Event trotzdem wiederholt werden. */
+const geparkt = new Map<string, SpeicherEintrag>();
 
 /**
  * Speichert ein (client-seitig bereits geprüftes) Formular im Hintergrund.
@@ -166,6 +170,12 @@ function wiederholen(schluessel: string): void {
  * wiederholt.
  */
 function parken(schluessel: string): void {
+	const eintrag = useSpeicherStore
+		.getState()
+		.eintraege.find((eintrag) => eintrag.schluessel === schluessel);
+	if (eintrag?.status === "fehlgeschlagen" && !eintrag.endgueltig) {
+		geparkt.set(schluessel, eintrag);
+	}
 	useSpeicherStore.getState().abschliessen(schluessel);
 }
 
@@ -197,6 +207,7 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 		if (replayFuer.current === konto) return () => journalBenutzerSetzen(null);
 		replayFuer.current = konto;
 		laeufe.clear();
+		geparkt.clear();
 		useSpeicherStore.setState({ eintraege: [] });
 		void ausstehendeWiederholen(benutzerId);
 		return () => journalBenutzerSetzen(null);
@@ -210,6 +221,16 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 				if (eintrag.status === "fehlgeschlagen" && !eintrag.endgueltig) {
 					wiederholen(eintrag.schluessel);
 				}
+			}
+			for (const [schluessel, eintrag] of geparkt) {
+				geparkt.delete(schluessel);
+				useSpeicherStore.getState().hinzufuegen({
+					...eintrag,
+					status: "laeuft",
+					nachricht: undefined,
+					endgueltig: undefined,
+				});
+				void ausfuehren(schluessel);
 			}
 		};
 		window.addEventListener("online", beiOnline);
@@ -338,13 +359,16 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 /** Abgebrochene Requests wiederholen (Replay). */
 async function ausstehendeWiederholen(benutzerId?: string): Promise<void> {
 	// Fremde Einträge nicht unter dieser Anmeldung schreiben: Sie bleiben
-	// liegen, bis sich das ursprüngliche Konto wieder anmeldet.
+	// liegen, bis sich das ursprüngliche Konto wieder anmeldet. Einträge ohne
+	// Konto sind nicht zuordenbar und werden nie automatisch ausgeführt.
+	if (!benutzerId) return;
 	const ausstehend = journalLesen().filter(
-		(eintrag) =>
-			!eintrag.benutzer || !benutzerId || eintrag.benutzer === benutzerId,
+		(eintrag) => eintrag.benutzer === benutzerId,
 	);
 
 	for (const eintrag of ausstehend) {
+		// Während des Wartens auf die vorherige Action kann das Konto wechseln.
+		if (journalBenutzer() !== benutzerId) return;
 		// Requests, die gerade in dieser Sitzung laufen, nicht antasten – der
 		// Server dedupliziert zwar über den Schlüssel, ein doppelter Lauf
 		// wäre aber unnötig.

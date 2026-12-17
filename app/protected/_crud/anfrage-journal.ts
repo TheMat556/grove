@@ -43,6 +43,10 @@ export function journalBenutzerSetzen(benutzerId: string | null): void {
 	aktuellerBenutzer = benutzerId;
 }
 
+export function journalBenutzer(): string | null {
+	return aktuellerBenutzer;
+}
+
 /**
  * Erzeugt den Idempotenz-Schlüssel für einen Submit, setzt ihn als
  * $schluessel ins FormData und journalisiert den Request vor dem

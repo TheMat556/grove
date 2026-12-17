@@ -82,19 +82,22 @@ export function ReservierungForm({
 	onSuccess,
 	additionalActions,
 }: ReservierungFormProps) {
-	// Eigener Submit asynchron (Dialog schließt sofort); das Inline-Panel
-	// „Neuer Kunde" bleibt unten blockierend – seine Auswahl braucht die id
-	// aus der Server-Antwort.
+	// Inline angelegte Kunden sofort anbieten (RSC-Refresh erreicht diesen Dialog nicht).
+	const [kundenLokal, setKundenLokal] = useState(kunden);
+	const [panelOffen, setPanelOffen] = useState(false);
+	// Submit asynchron (Dialog schließt sofort); mit offenem Inline-Panel
+	// blockierend, weil seine Auswahl die Kunden-id aus der Server-Antwort braucht.
 	const { state, isPending, formProps } = useServerForm(
 		mode === "create" ? createReservierungAction : updateReservierungAction,
 		initialState,
 		onSuccess,
-		// Create prüft kombiniert: Reservierung plus offenes Inline-Kunden-Panel.
 		formConfig(
 			"reservierung",
 			mode === "create" ? "create" : "update",
 			mode === "create"
-				? pruefeReservierungFormular
+				? panelOffen
+					? undefined
+					: pruefeReservierungFormular
 				: pruefeMit(reservierungInsertSchema, reservierungFormInput),
 		),
 	);
@@ -120,9 +123,6 @@ export function ReservierungForm({
 			: state.errors?.geplantes_datum?.[0];
 	const datumFehler =
 		datumBeruehrt && !datum ? "Datum ist erforderlich." : serverDatumFehler;
-	// Inline angelegte Kunden sofort anbieten (RSC-Refresh erreicht diesen Dialog nicht).
-	const [kundenLokal, setKundenLokal] = useState(kunden);
-	const [panelOffen, setPanelOffen] = useState(false);
 	// Stand beim Öffnen des Panels: nur Fehler einer späteren Antwort gehören
 	// zum Inline-Formular, frühere gelten einem anderen (alten) Kunden.
 	const [panelStand, setPanelStand] = useState(state);
@@ -495,7 +495,7 @@ function NeuerKundeInline({
 		<fieldset
 			aria-label="Neuer Kunde"
 			onKeyDown={(event) => {
-				if (event.key !== "Escape") return;
+				if (event.key !== "Escape" || gesperrt) return;
 				// Erst das Inline-Formular schließen – der Dialog bleibt offen.
 				event.preventDefault();
 				event.stopPropagation();
@@ -519,7 +519,12 @@ function NeuerKundeInline({
 				</Alert>
 			)}
 			<div className="flex justify-end gap-2">
-				<Button type="button" variant="outline" onClick={onAbbrechen}>
+				<Button
+					type="button"
+					variant="outline"
+					disabled={gesperrt}
+					onClick={onAbbrechen}
+				>
 					Abbrechen
 				</Button>
 				<Button type="button" disabled={gesperrt} onClick={anlegen}>

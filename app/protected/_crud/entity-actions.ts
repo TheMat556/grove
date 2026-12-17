@@ -123,7 +123,6 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 
 			const antwort = await mitAnfrage(formData, async () => {
 				try {
-					await assertDarfAendern();
 					const row = await create(parsed.data as T);
 					return { success: true, ...createSuccess?.(row) };
 				} catch (e) {
@@ -160,7 +159,6 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 
 			const antwort = await mitAnfrage(formData, async () => {
 				try {
-					await assertDarfAendern();
 					await update(id, parsed.data as T);
 					return { success: true };
 				} catch (e) {

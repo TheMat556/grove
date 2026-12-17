@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { mitAnfrage } from "@/lib/data/anfrage-journal";
 import { updateEinstellungen } from "@/lib/data/einstellungen";
-import { assertDarfAendern } from "@/lib/data/session";
 import {
 	einstellungenFormInput,
 	einstellungenUpdateSchema,
@@ -27,8 +26,6 @@ export async function updateEinstellungenAction(
 
 	const antwort = await mitAnfrage(formData, async () => {
 		try {
-			// Anmeldung prüfen, zusätzlich zum Proxy – wie bei den CRUD-Actions.
-			await assertDarfAendern();
 			await updateEinstellungen(parsed.data);
 		} catch (e) {
 			return {

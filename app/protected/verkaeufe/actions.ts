@@ -40,7 +40,6 @@ async function createVerkaufAction(
 
 	const antwort = await mitAnfrage(formData, async () => {
 		try {
-			await assertDarfAendern();
 			const verkauf = await createVerkaufMitPositionen(
 				{
 					...kopf,
@@ -78,7 +77,6 @@ async function updateVerkaufAction(
 
 	const antwort = await mitAnfrage(formData, async () => {
 		try {
-			await assertDarfAendern();
 			const verkauf = await updateVerkaufMitPositionen(
 				id.data,
 				kopf,

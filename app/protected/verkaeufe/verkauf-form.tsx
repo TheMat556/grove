@@ -71,14 +71,15 @@ export type VerkaufProdukt = {
 	bis_cm: number;
 };
 
+const MAX_HOEHEN_VORSCHLAEGE = 50;
+
 /** Volle 10-cm-Schritte innerhalb der Produktgröße. */
 function hoehenOptionen(vonCm: number, bisCm: number): number[] {
 	const start = Math.ceil(vonCm / 10) * 10;
 	if (start <= 0 || start > bisCm) return [];
-	return Array.from(
-		{ length: Math.floor((bisCm - start) / 10) + 1 },
-		(_, index) => start + index * 10,
-	);
+	const anzahl = Math.floor((bisCm - start) / 10) + 1;
+	if (anzahl > MAX_HOEHEN_VORSCHLAEGE) return [];
+	return Array.from({ length: anzahl }, (_, index) => start + index * 10);
 }
 
 /** Preise in 5-Euro-Schritten, 20 Euro um die Preisempfehlung herum. */
@@ -425,6 +426,7 @@ export function VerkaufForm({
 					id={reservierungAnlegenId}
 					checked={reservierungAnlegen}
 					onCheckedChange={onReservierungAnlegenChange}
+					disabled={isPending}
 				/>
 				<Label htmlFor={reservierungAnlegenId}>Reservierung anlegen</Label>
 			</div>

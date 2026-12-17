@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	type AnfrageArt,
 	eintragEntfernen,
+	journalBenutzerSetzen,
 	journalieren,
 	journalLesen,
 } from "./anfrage-journal";
@@ -259,13 +260,63 @@ describe("SpeicherFeedback", () => {
 		expect(journalLesen()).toHaveLength(0);
 	});
 
+	it("wiederholt einen weggeklickten Fehler, sobald die Verbindung zurück ist", async () => {
+		render(<SpeicherFeedback />);
+		const action = vi
+			.fn()
+			.mockRejectedValueOnce(new Error("Failed to fetch"))
+			.mockResolvedValueOnce({ success: true });
+
+		await act(async () => {
+			await speichere({
+				action,
+				formData: new FormData(),
+				entity: "kunde",
+				art: "create",
+			});
+		});
+
+		expect(
+			await screen.findByRole("heading", { name: "Speichern fehlgeschlagen" }),
+		).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+		await act(async () => {
+			window.dispatchEvent(new Event("online"));
+		});
+
+		expect(
+			await screen.findByRole("heading", { name: "Gespeichert" }),
+		).toBeInTheDocument();
+		expect(action).toHaveBeenCalledTimes(2);
+		expect(journalLesen()).toHaveLength(0);
+	});
+
+	it("wiederholt keine Einträge eines anderen Kontos", async () => {
+		vi.mocked(createKundeAction).mockClear();
+		journalBenutzerSetzen("konto-a");
+		journalieren(new FormData(), { entity: "kunde", art: "create" });
+		journalBenutzerSetzen("konto-b");
+		journalieren(new FormData(), { entity: "kunde", art: "create" });
+
+		render(<SpeicherFeedback benutzerId="konto-b" />);
+
+		expect(
+			await screen.findByRole("heading", { name: "Gespeichert" }),
+		).toBeInTheDocument();
+		expect(createKundeAction).toHaveBeenCalledTimes(1);
+		expect(journalLesen()).toHaveLength(1);
+		expect(journalLesen()[0].benutzer).toBe("konto-a");
+	});
+
 	it("wiederholt offene Requests beim Mount unter StrictMode genau einmal", async () => {
 		vi.mocked(createKundeAction).mockClear();
+		journalBenutzerSetzen("konto-1");
 		journalieren(new FormData(), { entity: "kunde", art: "create" });
 
 		render(
 			<StrictMode>
-				<SpeicherFeedback />
+				<SpeicherFeedback benutzerId="konto-1" />
 			</StrictMode>,
 		);
 
