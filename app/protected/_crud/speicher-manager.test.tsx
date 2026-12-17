@@ -187,7 +187,7 @@ describe("speichereAsync", () => {
 describe("SpeicherFeedback", () => {
 	beforeEach(storeLeeren);
 
-	it("bestätigt den Erfolg im Dialog und räumt mit OK ab", async () => {
+	it("zeigt nach erfolgreichem Speichern einen Hinweis statt eines Dialogs", async () => {
 		render(<SpeicherFeedback />);
 		const action = vi.fn().mockResolvedValue({ success: true });
 
@@ -200,17 +200,29 @@ describe("SpeicherFeedback", () => {
 			});
 		});
 
-		expect(
-			await screen.findByRole("heading", { name: "Gespeichert" }),
-		).toBeInTheDocument();
-		expect(screen.getByText("Kunde wurde angelegt.")).toBeInTheDocument();
+		expect(await screen.findByText("Gespeichert")).toBeInTheDocument();
+		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+	});
+
+	it("blendet den Erfolgshinweis nach kurzer Zeit aus", async () => {
+		vi.useFakeTimers();
+		render(<SpeicherFeedback />);
 
 		await act(async () => {
-			fireEvent.click(screen.getByRole("button", { name: "OK" }));
+			await speichere({
+				action: vi.fn().mockResolvedValue({ success: true }),
+				formData: new FormData(),
+				entity: "kunde",
+				art: "create",
+			});
 		});
-		expect(
-			screen.queryByRole("heading", { name: "Gespeichert" }),
-		).not.toBeInTheDocument();
+
+		expect(screen.getByText("Gespeichert")).toBeInTheDocument();
+		await act(async () => {
+			vi.advanceTimersByTime(2500);
+		});
+		expect(screen.queryByText("Gespeichert")).not.toBeInTheDocument();
+		vi.useRealTimers();
 	});
 
 	it("bietet bei Fehlern „Erneut versuchen“ und wiederholt den Request", async () => {
@@ -238,9 +250,7 @@ describe("SpeicherFeedback", () => {
 			fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
 		});
 
-		expect(
-			await screen.findByRole("heading", { name: "Gespeichert" }),
-		).toBeInTheDocument();
+		expect(await screen.findByText("Gespeichert")).toBeInTheDocument();
 		expect(action).toHaveBeenCalledTimes(2);
 		// Nach dem erfolgreichen Retry ist auch das Journal leer.
 		expect(journalLesen()).toHaveLength(0);
@@ -270,9 +280,7 @@ describe("SpeicherFeedback", () => {
 			window.dispatchEvent(new Event("online"));
 		});
 
-		expect(
-			await screen.findByRole("heading", { name: "Gespeichert" }),
-		).toBeInTheDocument();
+		expect(await screen.findByText("Gespeichert")).toBeInTheDocument();
 		expect(action).toHaveBeenCalledTimes(2);
 		expect(journalLesen()).toHaveLength(0);
 	});
@@ -303,9 +311,7 @@ describe("SpeicherFeedback", () => {
 			window.dispatchEvent(new Event("online"));
 		});
 
-		expect(
-			await screen.findByRole("heading", { name: "Gespeichert" }),
-		).toBeInTheDocument();
+		expect(await screen.findByText("Gespeichert")).toBeInTheDocument();
 		expect(action).toHaveBeenCalledTimes(2);
 		expect(journalLesen()).toHaveLength(0);
 	});
@@ -319,9 +325,7 @@ describe("SpeicherFeedback", () => {
 
 		render(<SpeicherFeedback benutzerId="konto-b" />);
 
-		expect(
-			await screen.findByRole("heading", { name: "Gespeichert" }),
-		).toBeInTheDocument();
+		expect(await screen.findByText("Gespeichert")).toBeInTheDocument();
 		expect(createKundeAction).toHaveBeenCalledTimes(1);
 		expect(journalLesen()).toHaveLength(1);
 		expect(journalLesen()[0].benutzer).toBe("konto-a");
@@ -338,9 +342,7 @@ describe("SpeicherFeedback", () => {
 			</StrictMode>,
 		);
 
-		expect(
-			await screen.findByRole("heading", { name: "Gespeichert" }),
-		).toBeInTheDocument();
+		expect(await screen.findByText("Gespeichert")).toBeInTheDocument();
 		expect(createKundeAction).toHaveBeenCalledTimes(1);
 		expect(journalLesen()).toHaveLength(0);
 	});

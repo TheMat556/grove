@@ -23,11 +23,7 @@ import type { EntityFormState, FormAktion } from "./entity-actions";
 import { wiederholeAnfrageAction } from "./wiederholen";
 
 type Status =
-	| "laeuft"
-	| "erfolgt"
-	| "fehlgeschlagen"
-	| "endgueltig"
-	| "geparkt";
+	"laeuft" | "erfolgt" | "fehlgeschlagen" | "endgueltig" | "geparkt";
 
 type SpeicherEintrag = {
 	schluessel: string;
@@ -90,7 +86,7 @@ const laeufe = new Map<string, () => Promise<EntityFormState>>();
  * Der Request ist beim Aufruf bereits journaliert (`schluessel` kommt vom
  * Aufrufer), damit der Dialog erst nach dauerhaftem Eintrag schließt – der
  * Server überspringt bereits ausgeführte Writes über den $schluessel. Das
- * Ergebnis meldet der <SpeicherFeedback/>-Dialog (im geschützten Layout).
+ * Ergebnis meldet der <SpeicherFeedback/>-Hinweis (im geschützten Layout).
  */
 export async function speichereAsync(options: {
 	action: FormAktion;
@@ -188,7 +184,7 @@ function verwerfen(schluessel: string): void {
 
 /**
  * Globales Feedback für Hintergrund-Speicherungen: kleiner „Speichert…"-Hinweis
- * während des Requests, danach ein Erfolgs-Dialog (oder ein Fehler-Dialog mit
+ * während des Requests, danach ein Erfolgs-Hinweis (oder ein Fehler-Dialog mit
  * „Erneut versuchen"). Beim Mount werden abgebrochene Requests aus dem lokalen
  * Journal wiederholt – die PWA schließt damit auch beim vorherigen Schließen
  * begonnene Speicherungen ab.
@@ -231,11 +227,18 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 
 	const laufende = eintraege.some((eintrag) => eintrag.status === "laeuft");
 	const erfolgte = eintraege.filter((eintrag) => eintrag.status === "erfolgt");
-	// Ein Dialog nach dem anderen: Der Fehler hat Vorrang, der Erfolg folgt.
 	const fehler = eintraege.find(
 		(eintrag) =>
 			eintrag.status === "fehlgeschlagen" || eintrag.status === "endgueltig",
 	);
+
+	useEffect(() => {
+		if (!erfolgte.length || laufende || fehler) return;
+		const timer = window.setTimeout(() => {
+			for (const eintrag of erfolgte) parken(eintrag.schluessel);
+		}, 2500);
+		return () => window.clearTimeout(timer);
+	}, [erfolgte, fehler, laufende]);
 
 	return (
 		<>
@@ -252,39 +255,17 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 				</div>
 			)}
 
-			{!fehler && (
-				<Dialog
-					open={erfolgte.length > 0}
-					onOpenChange={(open) => {
-						if (open) return;
-						for (const eintrag of erfolgte) parken(eintrag.schluessel);
-					}}
+			{!laufende && !fehler && erfolgte.length > 0 && (
+				<div
+					role="status"
+					aria-live="polite"
+					className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4"
 				>
-					<DialogContent className="sm:max-w-xs" showCloseButton={false}>
-						<DialogHeader>
-							<DialogTitle className="flex items-center gap-2">
-								<CheckCircle2
-									aria-hidden
-									className="size-5 text-emerald-600 dark:text-emerald-400"
-								/>
-								Gespeichert
-							</DialogTitle>
-							<DialogDescription render={<ul className="list-disc pl-4" />}>
-								{erfolgte.map((eintrag) => (
-									<li key={eintrag.schluessel}>{eintrag.meldung}</li>
-								))}
-							</DialogDescription>
-						</DialogHeader>
-						<Button
-							autoFocus
-							onClick={() => {
-								for (const eintrag of erfolgte) parken(eintrag.schluessel);
-							}}
-						>
-							OK
-						</Button>
-					</DialogContent>
-				</Dialog>
+					<p className="flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-xs font-medium text-background shadow-lg">
+						<CheckCircle2 aria-hidden className="size-3.5 text-emerald-400" />
+						Gespeichert
+					</p>
+				</div>
 			)}
 
 			{fehler && (
