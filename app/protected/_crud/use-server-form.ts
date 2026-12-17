@@ -59,7 +59,8 @@ export function useServerForm<S extends EntityFormState>(
 		setAsyncState,
 	] = useState<EntityFormState>(initialState as EntityFormState);
 	// false = Journal nicht schreibbar: ab dann blockierend speichern.
-	const [asynchronAktiv, setAsynchronAktiv] = useState(true);
+	const [, setAsynchronAktiv] = useState(true);
+	const asynchronAktivRef = useRef(true);
 	const onSuccessRef = useRef(onSuccess);
 	useEffect(() => {
 		onSuccessRef.current = onSuccess;
@@ -70,7 +71,7 @@ export function useServerForm<S extends EntityFormState>(
 		? { ...config, pruefen: config.pruefen }
 		: undefined;
 	// Blockierender Modus (auch der Fallback): Erfolg kommt vom Server.
-	const blockierend = !asynchron || !asynchronAktiv;
+	const blockierend = !asynchron || !asynchronAktivRef.current;
 	// Journal-Schlüssel eines blockierenden, journalierten Laufs.
 	const journalSchluessel = useRef<string | null>(null);
 	useEffect(() => {
@@ -98,7 +99,7 @@ export function useServerForm<S extends EntityFormState>(
 
 	const submit = (formData: FormData) => {
 		if (version !== undefined) formData.set("$version", String(version));
-		if (blockierend) {
+		if (!asynchron || !asynchronAktivRef.current) {
 			if (config) {
 				journalSchluessel.current = journalieren(formData, config).schluessel;
 			}
@@ -118,6 +119,7 @@ export function useServerForm<S extends EntityFormState>(
 			// Ohne dauerhaften Journal-Eintrag gäbe es keinen Replay nach einem
 			// App-Neustart: blockierend speichern, damit der Write nicht
 			// stillschweigend verloren gehen kann.
+			asynchronAktivRef.current = false;
 			setAsynchronAktiv(false);
 			startTransition(() => formAction(formData));
 			return;
