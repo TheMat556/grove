@@ -200,7 +200,12 @@ describe("SpeicherFeedback", () => {
 			});
 		});
 
-		expect(await screen.findByText("Gespeichert")).toBeInTheDocument();
+		const gespeicherterHinweis = await screen.findByText("Gespeichert");
+		expect(gespeicherterHinweis).toBeInTheDocument();
+		expect(gespeicherterHinweis.closest('[role="status"]')).toHaveClass(
+			"bottom-[calc(3.5rem+env(safe-area-inset-bottom)+1rem)]",
+			"md:bottom-4",
+		);
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 	});
 
