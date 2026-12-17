@@ -10,7 +10,16 @@ import {
 } from "./saison";
 
 function saison(id: string, start: string, end: string): Saison {
-	return { id, name: id, start_datum: start, end_datum: end, active: false };
+	return {
+		id,
+		name: id,
+		start_datum: start,
+		end_datum: end,
+		active: false,
+		anfrage_schluessel: null,
+		erstellt_schluessel: null,
+		version: 1,
+	};
 }
 
 describe("istAktiv", () => {

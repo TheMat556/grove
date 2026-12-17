@@ -9,7 +9,13 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { erzeugePasswort } from "@/lib/passwort";
-import { ROLLE_LABELS, rolleLabel } from "@/lib/schemas/profil";
+import {
+	profilFormInput,
+	profilUpdateSchema,
+	ROLLE_LABELS,
+	rolleLabel,
+} from "@/lib/schemas/profil";
+import { formConfig, pruefeMit } from "../_crud/async-form";
 import { selectClasses } from "../_crud/select-classes";
 import { useServerForm } from "../_crud/use-server-form";
 import {
@@ -26,6 +32,7 @@ type ProfilFormValues = {
 	rolle: string;
 	telefon: string | null;
 	aktiv: boolean;
+	version?: number;
 };
 
 type ProfilFormProps = {
@@ -36,7 +43,11 @@ type ProfilFormProps = {
 	onSuccess?: () => void;
 };
 
-/** Formular für ein Profil; meldet Erfolg an den umgebenden Dialog. */
+/**
+ * Formular für ein Profil. Bearbeiten speichert asynchron (Dialog schließt
+ * sofort); Anlegen bleibt blockierend, weil die Zugangsdaten-Anzeige die
+ * Server-Antwort (Erfolg) braucht.
+ */
 export function ProfilForm({
 	mode,
 	profil,
@@ -49,6 +60,14 @@ export function ProfilForm({
 		// Beim Anlegen ersetzt die Zugangsdaten-Anzeige das Formular; ein
 		// Schließen wäre dort falsch.
 		mode === "edit" ? onSuccess : undefined,
+		mode === "edit"
+			? formConfig(
+					"profil",
+					"update",
+					pruefeMit(profilUpdateSchema, profilFormInput),
+				)
+			: undefined,
+		mode === "edit" ? profil?.version : undefined,
 	);
 	// Passwort wird beim Öffnen generiert und bleibt sichtbar – der Admin muss
 	// es der neuen Person weitergeben. Nach Erfolg gilt das gesendete Passwort;

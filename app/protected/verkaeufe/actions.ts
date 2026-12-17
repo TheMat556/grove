@@ -1,6 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import {
+	anfrageSchluessel,
+	anfrageVersion,
+	istAnfrageKonflikt,
+} from "@/lib/data/anfrage-schutz";
 import { assertDarfAendern } from "@/lib/data/session";
 import {
 	createVerkaufMitPositionen,
@@ -9,9 +14,9 @@ import {
 } from "@/lib/data/verkauf";
 import { uuidSchema } from "@/lib/schemas/common";
 import {
+	parseVerkaufFormular,
 	preisGesamt,
 	type VerkaufFormInput,
-	verkaufFormSchema,
 } from "@/lib/schemas/verkauf";
 import type { Tables } from "@/lib/supabase/database.types";
 import type { EntityFormState } from "../_crud/entity-actions";
@@ -24,42 +29,6 @@ export type VerkaufFormState = EntityFormState & {
 	positionen?: VerkaufFormInput["positionen"];
 };
 
-type VerkaufParsed =
-	| { ok: true; data: VerkaufFormInput }
-	| { ok: false; state: VerkaufFormState };
-
-/** Gemeinsames Parsen von Kopf + Positionen für Anlegen und Bearbeiten. */
-function parseVerkaufForm(formData: FormData): VerkaufParsed {
-	let positionen: unknown;
-	try {
-		positionen = JSON.parse(String(formData.get("positionen") ?? "[]"));
-	} catch {
-		return {
-			ok: false,
-			state: { message: "Positionen konnten nicht gelesen werden." },
-		};
-	}
-
-	const parsed = verkaufFormSchema.safeParse({
-		saison_id: formData.get("saison_id"),
-		stand_id: formData.get("stand_id"),
-		aktion_bz: formData.get("aktion_bz") || null,
-		anmerkung: formData.get("anmerkung") || null,
-		positionen,
-	});
-
-	if (!parsed.success) {
-		return {
-			ok: false,
-			state: {
-				errors: parsed.error.flatten().fieldErrors as Record<string, string[]>,
-			},
-		};
-	}
-
-	return { ok: true, data: parsed.data };
-}
-
 /**
  * Legt einen Verkauf inkl. Positionen an. profil_id und preis_gesamt werden
  * serverseitig bestimmt (Summe der Positionen), nicht vom Client übernommen.
@@ -68,17 +37,24 @@ async function createVerkaufAction(
 	_prevState: VerkaufFormState,
 	formData: FormData,
 ): Promise<VerkaufFormState> {
-	const parsed = parseVerkaufForm(formData);
+	const parsed = parseVerkaufFormular(formData);
 	if (!parsed.ok) return parsed.state;
 
 	const { positionen, ...kopf } = parsed.data;
+	const kopfMitPreis = {
+		...kopf,
+		reservierung_id: null,
+		preis_gesamt: preisGesamt(positionen),
+	};
+	const schluessel = anfrageSchluessel(formData);
 
 	try {
 		await assertDarfAendern();
-		const verkauf = await createVerkaufMitPositionen(
-			{ ...kopf, reservierung_id: null, preis_gesamt: preisGesamt(positionen) },
-			positionen,
-		);
+		const verkauf = schluessel
+			? await createVerkaufMitPositionen(kopfMitPreis, positionen, {
+					schluessel,
+				})
+			: await createVerkaufMitPositionen(kopfMitPreis, positionen);
 		revalidatePath("/protected/verkaeufe");
 		return { success: true, verkauf, positionen };
 	} catch (e) {
@@ -87,6 +63,7 @@ async function createVerkaufAction(
 				e instanceof Error
 					? e.message
 					: "Verkauf konnte nicht angelegt werden.",
+			...(istAnfrageKonflikt(e) ? { endgueltig: true } : {}),
 		};
 	}
 }
@@ -99,26 +76,38 @@ async function updateVerkaufAction(
 	const id = uuidSchema.safeParse(formData.get("id"));
 	if (!id.success) return { message: "Verkauf fehlt." };
 
-	const parsed = parseVerkaufForm(formData);
+	const parsed = parseVerkaufFormular(formData);
 	if (!parsed.ok) return parsed.state;
 
 	const { positionen, ...kopf } = parsed.data;
+	const schluessel = anfrageSchluessel(formData);
+	const version = anfrageVersion(formData);
+	if (schluessel && version === undefined) {
+		return {
+			message: "Verkauf konnte nicht aktualisiert werden: Version fehlt.",
+			endgueltig: true,
+		};
+	}
 
-	let verkauf: Tables<"tb_verkauf">;
 	try {
 		await assertDarfAendern();
-		verkauf = await updateVerkaufMitPositionen(id.data, kopf, positionen);
+		const verkauf = schluessel
+			? await updateVerkaufMitPositionen(id.data, kopf, positionen, {
+					schluessel,
+					version,
+				})
+			: await updateVerkaufMitPositionen(id.data, kopf, positionen);
+		revalidatePath("/protected/verkaeufe");
+		return { success: true, verkauf, positionen };
 	} catch (e) {
 		return {
 			message:
 				e instanceof Error
 					? e.message
 					: "Verkauf konnte nicht aktualisiert werden.",
+			...(istAnfrageKonflikt(e) ? { endgueltig: true } : {}),
 		};
 	}
-
-	revalidatePath("/protected/verkaeufe");
-	return { success: true, verkauf, positionen };
 }
 
 /** Löscht einen Verkauf samt Positionen. */

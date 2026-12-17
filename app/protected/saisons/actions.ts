@@ -3,6 +3,7 @@
 import { createSaison, updateSaison } from "@/lib/data/saison";
 import {
 	saisonCreateSchema,
+	saisonFormInput,
 	saisonInsertSchema,
 	saisonUpdateSchema,
 } from "@/lib/schemas/saison";
@@ -18,11 +19,7 @@ const { createAction: createSaisonAction, updateAction: updateSaisonAction } =
 		insertSchema: saisonInsertSchema,
 		createSchema: saisonCreateSchema,
 		updateSchema: saisonUpdateSchema,
-		mapInput: (formData) => ({
-			name: formData.get("name"),
-			start_datum: formData.get("start_datum"),
-			end_datum: formData.get("end_datum"),
-		}),
+		mapInput: saisonFormInput,
 		create: createSaison,
 		update: updateSaison,
 		labels: { singular: "Saison" },

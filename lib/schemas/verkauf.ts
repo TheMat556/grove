@@ -48,6 +48,60 @@ export const verkaufFormSchema = verkaufInsertSchema
 
 export type VerkaufFormInput = z.infer<typeof verkaufFormSchema>;
 
+export type VerkaufFormularErgebnis =
+	| { ok: true; data: VerkaufFormInput }
+	| {
+			ok: false;
+			state: { message?: string; errors?: Record<string, string[]> };
+	  };
+
+/** Gemeinsames Parsen von Kopf + Positionen für Client-Prüfung und Server-Action. */
+export function parseVerkaufFormular(
+	formData: FormData,
+): VerkaufFormularErgebnis {
+	let positionen: unknown;
+	try {
+		positionen = JSON.parse(String(formData.get("positionen") ?? "[]"));
+	} catch {
+		return {
+			ok: false,
+			state: { message: "Positionen konnten nicht gelesen werden." },
+		};
+	}
+
+	const parsed = verkaufFormSchema.safeParse({
+		saison_id: formData.get("saison_id"),
+		stand_id: formData.get("stand_id"),
+		aktion_bz: formData.get("aktion_bz") || null,
+		anmerkung: formData.get("anmerkung") || null,
+		positionen,
+	});
+
+	if (!parsed.success) {
+		return {
+			ok: false,
+			state: {
+				errors: parsed.error.flatten().fieldErrors as Record<string, string[]>,
+			},
+		};
+	}
+
+	return { ok: true, data: parsed.data };
+}
+
+/** Clientseitige Prüfung: Feld- oder Positionsfehler, sonst null. */
+export function pruefeVerkaufFormular(
+	formData: FormData,
+): Record<string, string[]> | null {
+	const parsed = parseVerkaufFormular(formData);
+	if (parsed.ok) return null;
+	return (
+		parsed.state.errors ?? {
+			positionen: [parsed.state.message ?? "Ungültige Eingaben."],
+		}
+	);
+}
+
 /** Gesamtpreis aus den Positionen, auf Cent gerundet. */
 export function preisGesamt(
 	positionen: Array<{ menge: number; einzelpreis: number }>,

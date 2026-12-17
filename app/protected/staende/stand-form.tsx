@@ -6,6 +6,11 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NumberField } from "@/components/ui/number-field";
 import type { StandMitStandort } from "@/lib/data/stand";
+import {
+	standMitStandortFormInput,
+	standMitStandortSchema,
+} from "@/lib/schemas/stand";
+import { formConfig, pruefeMit } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createStandAction,
@@ -21,11 +26,18 @@ type StandFormProps = {
 	onSuccess?: () => void;
 };
 
+/** Formular für einen Stand; speichert asynchron (Dialog schließt sofort). */
 export function StandForm({ mode, stand, onSuccess }: StandFormProps) {
 	const { state, isPending, formProps } = useServerForm(
 		mode === "create" ? createStandAction : updateStandAction,
 		initialState,
 		onSuccess,
+		formConfig(
+			"stand",
+			mode === "create" ? "create" : "update",
+			pruefeMit(standMitStandortSchema, standMitStandortFormInput),
+		),
+		mode === "edit" ? stand?.version : undefined,
 	);
 
 	return (

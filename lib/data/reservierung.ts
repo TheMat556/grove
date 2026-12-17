@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { SchreibOptionen } from "@/lib/data/anfrage-schutz";
 import { createCrud } from "@/lib/data/crud";
 import { ladeAlleSeiten } from "@/lib/data/pagination";
 import { getCurrentProfilId } from "@/lib/data/session";
@@ -25,9 +26,27 @@ export const updateReservierung = crud.update;
 export const deleteReservierung = crud.remove;
 
 /** Legt eine Reservierung an; profil_id kommt aus der Session, nicht vom Client. */
-export async function createReservierungMitProfil(input: ReservierungInsert) {
+export async function createReservierungMitProfil(
+	input: ReservierungInsert,
+	optionen: SchreibOptionen = {},
+) {
 	const profilId = await getCurrentProfilId();
-	return createReservierung({ ...input, profil_id: profilId });
+	const supabase = await createClient();
+	const { data, error } = await supabase.rpc(
+		"create_reservierung_mit_verkauf",
+		{
+			p_reservierung: { ...input, profil_id: profilId },
+			...(optionen.schluessel ? { p_schluessel: optionen.schluessel } : {}),
+		},
+	);
+
+	if (error) {
+		throw new Error(
+			`Reservierung konnte nicht angelegt werden: ${error.message}`,
+		);
+	}
+
+	return data;
 }
 
 /**
@@ -38,6 +57,7 @@ export async function createReservierungMitProfil(input: ReservierungInsert) {
 export async function createReservierungMitVerkauf(
 	input: ReservierungInsert,
 	verkaufId: string,
+	optionen: SchreibOptionen = {},
 ) {
 	const profilId = await getCurrentProfilId();
 	const supabase = await createClient();
@@ -46,6 +66,7 @@ export async function createReservierungMitVerkauf(
 		{
 			p_reservierung: { ...input, profil_id: profilId },
 			p_verkauf_id: verkaufId,
+			...(optionen.schluessel ? { p_schluessel: optionen.schluessel } : {}),
 		},
 	);
 
@@ -55,6 +76,24 @@ export async function createReservierungMitVerkauf(
 		);
 	}
 
+	return data;
+}
+
+/** Findet eine bereits angelegte Reservierung zu einem Request-Schlüssel. */
+export async function findReservierungNachSchluessel(
+	schluessel: string,
+): Promise<Tables<"tb_reservierung"> | null> {
+	const supabase = await createClient();
+	const { data, error } = await supabase
+		.from(TABLE)
+		.select("*")
+		.eq("erstellt_schluessel", schluessel)
+		.maybeSingle();
+	if (error) {
+		throw new Error(
+			`Reservierung konnte nicht geladen werden: ${error.message}`,
+		);
+	}
 	return data;
 }
 

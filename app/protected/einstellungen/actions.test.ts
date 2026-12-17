@@ -50,6 +50,40 @@ describe("updateEinstellungenAction", () => {
 		expect(updateEinstellungen).not.toHaveBeenCalled();
 	});
 
+	it("reicht Schlüssel und erwartete Version an updateEinstellungen durch", async () => {
+		const state = await updateEinstellungenAction(
+			{},
+			formMitWerten({
+				sms_aktiv: "on",
+				sms_vorlauf_tage: "2",
+				sms_uhrzeit: "08:30",
+				$schluessel: "anfrage-1",
+				$version: "5",
+			}),
+		);
+
+		expect(state.success).toBe(true);
+		expect(updateEinstellungen).toHaveBeenCalledWith(
+			{ sms_aktiv: true, sms_vorlauf_tage: 2, sms_uhrzeit: "08:30" },
+			{ schluessel: "anfrage-1", version: 5 },
+		);
+	});
+
+	it("verweigert ein Update mit Schlüssel aber ohne Version", async () => {
+		const state = await updateEinstellungenAction(
+			{},
+			formMitWerten({
+				sms_aktiv: "on",
+				sms_vorlauf_tage: "2",
+				sms_uhrzeit: "08:30",
+				$schluessel: "anfrage-1",
+			}),
+		);
+
+		expect(state.endgueltig).toBe(true);
+		expect(updateEinstellungen).not.toHaveBeenCalled();
+	});
+
 	it("meldet eine fehlende Anmeldung als Fehlerzustand", async () => {
 		assertDarfAendern.mockRejectedValueOnce(new Error("Nicht angemeldet."));
 

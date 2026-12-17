@@ -23,3 +23,12 @@ export const einstellungenUpdateSchema = z.object({
 });
 
 export type EinstellungenUpdate = z.infer<typeof einstellungenUpdateSchema>;
+
+/** FormData → Eingabeobjekt; Client und Server teilen sich dieses Mapping. */
+export function einstellungenFormInput(formData: FormData) {
+	return {
+		sms_aktiv: formData.get("sms_aktiv") === "on",
+		sms_vorlauf_tage: formData.get("sms_vorlauf_tage"),
+		sms_uhrzeit: formData.get("sms_uhrzeit"),
+	};
+}

@@ -26,12 +26,18 @@ vi.mock("@/components/ui/calendar", () => ({
 			<button
 				type="button"
 				data-gesperrt={disabled?.before ? "ja" : "nein"}
-				onClick={() => onSelect(new Date("2026-06-15"))}
+				onClick={() => onSelect(new Date(Date.now() + 10 * 86400000))}
 			>
 				Pick date
 			</button>
-			<button type="button" onClick={() => onSelect(new Date(2026, 5, 20))}>
+			<button
+				type="button"
+				onClick={() => onSelect(new Date(Date.now() + 20 * 86400000))}
+			>
 				Pick other date
+			</button>
+			<button type="button" onClick={() => onSelect(new Date("2026-06-15"))}>
+				Pick past date
 			</button>
 		</>
 	),
@@ -85,6 +91,7 @@ vi.mock("../kunden/actions", () => ({
 	deleteKundeAction: vi.fn(),
 }));
 
+import { useSpeicherStore } from "../_crud/speicher-manager";
 import { createKundeAction } from "../kunden/actions";
 import { createReservierungAction } from "./actions";
 import { ReservierungForm } from "./reservierung-form";
@@ -96,7 +103,10 @@ const verkaufId = "44444444-4444-4444-8444-444444444444";
 const neuerKundeId = "55555555-5555-4555-8555-555555555555";
 
 function renderForm(
-	props: { verkaeufe?: Array<{ id: string; label: string }> } = {},
+	props: {
+		verkaeufe?: Array<{ id: string; label: string }>;
+		onSuccess?: () => void;
+	} = {},
 ) {
 	render(
 		<ReservierungForm
@@ -110,12 +120,24 @@ function renderForm(
 	);
 }
 
-function submitForm() {
+function submitForm(form?: HTMLFormElement) {
 	fireEvent.submit(
-		screen
-			.getByRole("button", { name: "Reservierung anlegen" })
-			.closest("form")!,
+		form ??
+			screen
+				.getByRole("button", { name: "Reservierung anlegen" })
+				.closest("form")!,
 	);
+}
+
+/** Füllt die Pflichtfelder: gültiger Kunde, Stand und zukünftiges Datum. */
+function pflichtFuellen() {
+	fireEvent.change(screen.getByLabelText("Kunde"), {
+		target: { value: kundeId },
+	});
+	fireEvent.change(screen.getByLabelText("Stand"), {
+		target: { value: standId },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Pick date" }));
 }
 
 async function gesendeteFormData() {
@@ -128,6 +150,13 @@ async function gesendeteFormData() {
 describe("ReservierungForm", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		vi.mocked(createReservierungAction)
+			.mockReset()
+			.mockResolvedValue({ success: true });
+		vi.mocked(createKundeAction).mockReset().mockResolvedValue({});
+		// Hintergrund-Speicherungen (Journal + Feedback-Store) je Test leeren.
+		localStorage.clear();
+		useSpeicherStore.setState({ eintraege: [] });
 	});
 
 	it("sendet alle Felder mit gültigen Werten (UUIDs + ISO-Datum)", async () => {
@@ -160,16 +189,15 @@ describe("ReservierungForm", () => {
 		);
 	});
 
-	it("blendet einen Server-Fehler zum Datum aus, sobald ein Datum gewählt ist", async () => {
-		vi.mocked(createReservierungAction).mockResolvedValueOnce({
-			errors: { geplantes_datum: ["Ungültiges Datum"] },
-		} as never);
+	it("blendet einen Datumsfehler aus, sobald ein Datum gewählt ist", async () => {
 		renderForm();
 
+		// Ohne Datum: Fehler sofort aus der Client-Prüfung, ohne Server-Rundreise.
 		submitForm();
 		await waitFor(() => {
 			expect(screen.getByText("Ungültiges Datum")).toBeInTheDocument();
 		});
+		expect(createReservierungAction).not.toHaveBeenCalled();
 
 		fireEvent.click(screen.getByRole("button", { name: "Pick date" }));
 
@@ -179,44 +207,25 @@ describe("ReservierungForm", () => {
 	});
 
 	it("lässt beim erneuten Absenden keinen alten Datumsfehler aufblitzen", async () => {
-		vi.mocked(createReservierungAction).mockResolvedValueOnce({
-			errors: { geplantes_datum: ["Datum ist erforderlich."] },
-		} as never);
 		renderForm();
 
+		// Ohne Datum: Fehler aus der Client-Prüfung.
 		submitForm();
 		await waitFor(() => {
-			expect(screen.getByText("Datum ist erforderlich.")).toBeInTheDocument();
+			expect(screen.getByText("Ungültiges Datum")).toBeInTheDocument();
 		});
 
-		fireEvent.click(screen.getByRole("button", { name: "Pick date" }));
+		pflichtFuellen();
 		await waitFor(() => {
-			expect(
-				screen.queryByText("Datum ist erforderlich."),
-			).not.toBeInTheDocument();
+			expect(screen.queryByText("Ungültiges Datum")).not.toBeInTheDocument();
 		});
 
-		// Während die neue Action läuft, darf der alte Fehler nicht zurückkommen.
-		const laufend = Promise.withResolvers<never>();
-		vi.mocked(createReservierungAction).mockReturnValueOnce(
-			laufend.promise as never,
-		);
+		// Erneut absenden (jetzt gültig): der alte Fehler bleibt weg.
 		submitForm();
 		await waitFor(() => {
-			expect(
-				screen.getByRole("button", { name: "Speichern…" }),
-			).toBeInTheDocument();
+			expect(createReservierungAction).toHaveBeenCalledTimes(1);
 		});
-		expect(
-			screen.queryByText("Datum ist erforderlich."),
-		).not.toBeInTheDocument();
-
-		laufend.resolve({ success: true } as never);
-		await waitFor(() => {
-			expect(
-				screen.getByRole("button", { name: "Reservierung anlegen" }),
-			).toBeEnabled();
-		});
+		expect(screen.queryByText("Ungültiges Datum")).not.toBeInTheDocument();
 	});
 
 	it("blendet den Kunden-Fehler aus, sobald ein Kunde gewählt ist", async () => {
@@ -315,48 +324,40 @@ describe("ReservierungForm", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("zeigt einen späteren Server-Fehler zum Datum trotz gewähltem Datum", async () => {
-		vi.mocked(createReservierungAction).mockResolvedValueOnce({
-			errors: { geplantes_datum: ["Ungültiges Datum"] },
-		} as never);
+	it("übergibt der Action einen Idempotenz-Schlüssel ($schluessel)", async () => {
 		renderForm();
 
-		fireEvent.click(screen.getByRole("button", { name: "Pick date" }));
+		pflichtFuellen();
 		submitForm();
+		const formData = await gesendeteFormData();
 
-		await waitFor(() => {
-			expect(screen.getByText("Ungültiges Datum")).toBeInTheDocument();
-		});
+		// Hintergrund-Speichern: Der Schlüssel lässt Replays nach App-Neustart
+		// den Datensatz idempotent wiederfinden.
+		expect(String(formData.get("$schluessel"))).toMatch(
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+		);
 	});
 
-	it("verwirft einen Datumsfehler, wenn das Datum während der Action geändert wird", async () => {
-		const laufend = Promise.withResolvers<never>();
-		vi.mocked(createReservierungAction).mockReturnValueOnce(
-			laufend.promise as never,
-		);
+	it("blockt vergangene Termine ohne Server-Rundreise", async () => {
 		renderForm();
 
-		fireEvent.click(screen.getByRole("button", { name: "Pick date" }));
+		fireEvent.change(screen.getByLabelText("Kunde"), {
+			target: { value: kundeId },
+		});
+		fireEvent.change(screen.getByLabelText("Stand"), {
+			target: { value: standId },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Pick past date" }));
 		submitForm();
+
 		await waitFor(() => {
 			expect(
-				screen.getByRole("button", { name: "Speichern…" }),
+				screen.getByText(
+					"Geplantes Datum darf nicht in der Vergangenheit liegen.",
+				),
 			).toBeInTheDocument();
 		});
-
-		// Anderes Datum, während die Action noch läuft.
-		fireEvent.click(screen.getByRole("button", { name: "Pick other date" }));
-
-		laufend.resolve({
-			errors: { geplantes_datum: ["Ungültiges Datum"] },
-		} as never);
-
-		await waitFor(() => {
-			expect(
-				screen.getByRole("button", { name: "Reservierung anlegen" }),
-			).toBeEnabled();
-		});
-		expect(screen.queryByText("Ungültiges Datum")).not.toBeInTheDocument();
+		expect(createReservierungAction).not.toHaveBeenCalled();
 	});
 
 	it("zeigt Kundenfeldfehler aus dem Submit auch bei gewähltem Kunden", async () => {
@@ -413,43 +414,35 @@ describe("ReservierungForm", () => {
 		});
 	});
 
-	it("verhindert das Anlegen des Kunden, solange die Reservierung läuft", async () => {
-		const reservierung = Promise.withResolvers<never>();
+	it("sendet bei Doppelklick nur einmal", async () => {
+		// Der Request bleibt offen: ein zweiter Klick darf keinen zweiten
+		// (potentiell doppelten) Speicherversuch auslösen.
+		const laufend = Promise.withResolvers<never>();
 		vi.mocked(createReservierungAction).mockReturnValueOnce(
-			reservierung.promise as never,
+			laufend.promise as never,
 		);
 		renderForm();
 
-		fireEvent.change(screen.getByLabelText("Kunde"), {
-			target: { value: "__anlegen__" },
-		});
+		pflichtFuellen();
+		// Während des Speicherns zeigt der Knopf „Speichert…“ – das Formular
+		// also einmal greifen und zweimal abschicken.
+		const form = screen
+			.getByRole("button", { name: "Reservierung anlegen" })
+			.closest("form")!;
+		submitForm(form);
+		submitForm(form);
+
 		await waitFor(() => {
-			expect(screen.getByLabelText("Name")).toBeInTheDocument();
+			expect(createReservierungAction).toHaveBeenCalledTimes(1);
 		});
 
-		submitForm();
-		await waitFor(() => {
-			expect(
-				screen.getByRole("button", { name: "Speichern…" }),
-			).toBeInTheDocument();
-		});
-
-		const kundeAnlegen = screen.getByRole("button", { name: "Kunde anlegen" });
-		expect(kundeAnlegen).toBeDisabled();
-		fireEvent.click(kundeAnlegen);
-		expect(createKundeAction).not.toHaveBeenCalled();
-
-		reservierung.resolve({ success: true } as never);
-		await waitFor(() => {
-			expect(
-				screen.getByRole("button", { name: "Kunde anlegen" }),
-			).toBeEnabled();
-		});
+		laufend.resolve({ success: true } as never);
 	});
 
 	it("sendet den optional gewählten Verkauf mit", async () => {
 		renderForm({ verkaeufe: [{ id: verkaufId, label: "Testverkauf" }] });
 
+		pflichtFuellen();
 		fireEvent.change(screen.getByLabelText("Verkauf (optional)"), {
 			target: { value: verkaufId },
 		});
@@ -502,7 +495,12 @@ describe("ReservierungForm", () => {
 	});
 
 	it("sendet beim „Reservierung anlegen“ den Inline-Kunden mit", async () => {
-		renderForm();
+		const laufend = Promise.withResolvers<never>();
+		vi.mocked(createReservierungAction).mockReturnValueOnce(
+			laufend.promise as never,
+		);
+		const onSuccess = vi.fn();
+		renderForm({ onSuccess });
 
 		fireEvent.change(screen.getByLabelText("Kunde"), {
 			target: { value: "__anlegen__" },
@@ -522,6 +520,10 @@ describe("ReservierungForm", () => {
 		fireEvent.change(screen.getByLabelText("Adresse"), {
 			target: { value: "Hauptstraße 1" },
 		});
+		fireEvent.change(screen.getByLabelText("Stand"), {
+			target: { value: standId },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Pick date" }));
 
 		submitForm();
 		const formData = await gesendeteFormData();
@@ -532,6 +534,11 @@ describe("ReservierungForm", () => {
 		expect(formData.get("telefon")).toBe("+43 664 1234567");
 		expect(formData.get("plz")).toBe("3100");
 		expect(formData.get("adresse")).toBe("Hauptstraße 1");
+		// Mit neuem Kunden bleibt der Submit blockierend: erst die Server-Antwort
+		// liefert die Kunden-id für den Folgeschritt.
+		expect(onSuccess).not.toHaveBeenCalled();
+		laufend.resolve({ success: true } as never);
+		await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
 	});
 
 	it("zeigt Feldfehler aus dem Reservierungs-Submit im Inline-Kundenformular", async () => {

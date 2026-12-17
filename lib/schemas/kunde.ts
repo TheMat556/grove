@@ -16,3 +16,17 @@ export const kundeSchema = z.object({
 export const kundeInsertSchema = kundeSchema.omit({ id: true });
 export type Kunde = z.infer<typeof kundeSchema>;
 export type KundeInsert = z.infer<typeof kundeInsertSchema>;
+
+/**
+ * FormData → Eingabeobjekt für Anlegen und Bearbeiten. Client (sofortige
+ * Validierung im Dialog) und Server-Action teilen sich dieses Mapping.
+ */
+export function kundeFormInput(formData: FormData) {
+	return {
+		name: formData.get("name"),
+		telefon: formData.get("telefon"),
+		plz: formData.get("plz"),
+		adresse: formData.get("adresse"),
+		ist_firma: formData.get("ist_firma") === "on",
+	};
+}

@@ -15,3 +15,12 @@ export const preisempfehlungInsertSchema = preisempfehlungSchema.omit({
 });
 export type Preisempfehlung = z.infer<typeof preisempfehlungSchema>;
 export type PreisempfehlungInsert = z.infer<typeof preisempfehlungInsertSchema>;
+
+/** FormData → Eingabeobjekt; roher Preis-String, z.coerce parst. */
+export function preisempfehlungFormInput(formData: FormData) {
+	return {
+		saison_id: formData.get("saison_id"),
+		produkt_id: formData.get("produkt_id"),
+		preis: formData.get("preis"),
+	};
+}

@@ -2,6 +2,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 import type { ZodObject, ZodType } from "zod";
+import {
+	AnfrageKonfliktError,
+	type SchreibOptionen,
+} from "@/lib/data/anfrage-schutz";
 import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,8 +22,12 @@ type Insert<T extends TableName> = Database["public"]["Tables"][T]["Insert"];
 type CrudApi<T extends TableName> = {
 	getAll: () => Promise<Row<T>[]>;
 	getById: (id: string) => Promise<Row<T> | null>;
-	create: (input: Insert<T>) => Promise<Row<T>>;
-	update: (id: string, input: Partial<Insert<T>>) => Promise<Row<T>>;
+	create: (input: Insert<T>, optionen?: SchreibOptionen) => Promise<Row<T>>;
+	update: (
+		id: string,
+		input: Partial<Insert<T>>,
+		optionen?: SchreibOptionen,
+	) => Promise<Row<T>>;
 	remove: (id: string) => Promise<void>;
 } & ("saison_id" extends keyof Row<T>
 	? { getBySaisonId: (saisonId: string) => Promise<Row<T>[]> }
@@ -103,15 +111,44 @@ export function createCrud<T extends TableName>(config: CrudConfig<T>) {
 		return data as Row<T> | null;
 	});
 
-	const create = async (input: Insert<T>): Promise<Row<T>> => {
+	const create = async (
+		input: Insert<T>,
+		optionen: SchreibOptionen = {},
+	): Promise<Row<T>> => {
 		const werte = (createSchema ?? insertSchema).parse(input);
 		const supabase = await client();
+		const schluessel = optionen.schluessel;
+
+		if (schluessel) {
+			const { data: vorhanden, error } = await supabase
+				.from(table)
+				.select("*")
+				.eq("erstellt_schluessel", schluessel)
+				.maybeSingle();
+			if (error) {
+				throw new Error(
+					`${labels.singular} konnte nicht angelegt werden: ${error.message}`,
+				);
+			}
+			if (vorhanden) return vorhanden as Row<T>;
+		}
+
 		const { data, error } = await supabase
 			.from(table)
-			.insert(werte)
+			.insert(
+				schluessel ? { ...werte, erstellt_schluessel: schluessel } : werte,
+			)
 			.select()
 			.single();
 		if (error) {
+			if (schluessel && error.code === "23505") {
+				const { data: vorhanden, error: leseFehler } = await supabase
+					.from(table)
+					.select("*")
+					.eq("erstellt_schluessel", schluessel)
+					.maybeSingle();
+				if (!leseFehler && vorhanden) return vorhanden as Row<T>;
+			}
 			throw new Error(
 				`${labels.singular} konnte nicht angelegt werden: ${error.message}`,
 			);
@@ -122,23 +159,66 @@ export function createCrud<T extends TableName>(config: CrudConfig<T>) {
 	const update = async (
 		id: string,
 		input: Partial<Insert<T>>,
+		optionen: SchreibOptionen = {},
 	): Promise<Row<T>> => {
 		// insertSchema ist per Vertrag ein refinement-freies ZodObject,
 		// daher ist .partial() hier sicher.
 		const werte = insertSchema.partial().parse(input);
 		const supabase = await client();
-		const { data, error } = await supabase
+		const schluessel = optionen.schluessel;
+
+		if (schluessel) {
+			const { data: vorhanden, error } = await supabase
+				.from(table)
+				.select("*")
+				.eq("anfrage_schluessel", schluessel)
+				.maybeSingle();
+			if (error) {
+				throw new Error(
+					`${labels.singular} konnte nicht aktualisiert werden: ${error.message}`,
+				);
+			}
+			if (vorhanden) {
+				if ((vorhanden as { id?: string }).id === id)
+					return vorhanden as Row<T>;
+				throw new AnfrageKonfliktError(
+					`${labels.singular} wurde inzwischen geändert. Bitte neu laden.`,
+				);
+			}
+		}
+
+		let abfrage = supabase
 			.from(table)
-			.update(werte)
-			.eq("id", id)
-			.select()
-			.single();
+			.update(schluessel ? { ...werte, anfrage_schluessel: schluessel } : werte)
+			.eq("id", id);
+		if (optionen.version !== undefined) {
+			abfrage = abfrage.eq("version", optionen.version);
+		}
+		const { data, error } = await abfrage.select().maybeSingle();
 		if (error) {
 			throw new Error(
 				`${labels.singular} konnte nicht aktualisiert werden: ${error.message}`,
 			);
 		}
-		return data as Row<T>;
+		if (data) return data as Row<T>;
+
+		if (schluessel) {
+			const { data: vorhanden, error: leseFehler } = await supabase
+				.from(table)
+				.select("*")
+				.eq("anfrage_schluessel", schluessel)
+				.maybeSingle();
+			if (!leseFehler && vorhanden) {
+				if ((vorhanden as { id?: string }).id === id)
+					return vorhanden as Row<T>;
+			}
+		}
+		if (optionen.version !== undefined) {
+			throw new AnfrageKonfliktError(
+				`${labels.singular} wurde inzwischen geändert. Bitte neu laden.`,
+			);
+		}
+		throw new Error(`${labels.singular} konnte nicht aktualisiert werden.`);
 	};
 
 	const remove = async (id: string): Promise<void> => {

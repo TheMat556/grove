@@ -42,3 +42,28 @@ export const profilCreateSchema = profilInsertSchema.extend({
 export type Profil = z.infer<typeof profilSchema>;
 export type ProfilInsert = z.infer<typeof profilInsertSchema>;
 export type ProfilCreate = z.infer<typeof profilCreateSchema>;
+
+/**
+ * Bearbeitbare Felder für Updates: Name, Telefon, Aktiv-Status – und die
+ * Rolle, die aber nur für Admins durchgeht (update() entfernt sie sonst; die
+ * DB prüft über trg_rolle_nur_admin noch einmal nach).
+ */
+export const profilUpdateSchema = profilInsertSchema
+	.partial()
+	.pick({ name: true, telefon: true, aktiv: true, rolle: true });
+
+/**
+ * FormData → Eingabeobjekt für Anlegen und Bearbeiten. Felder, die es im
+ * jeweiligen Modus nicht gibt, liefern null und werden vom Schema verworfen.
+ */
+export function profilFormInput(formData: FormData) {
+	return {
+		name: formData.get("name"),
+		telefon: formData.get("telefon") || null,
+		aktiv: formData.get("aktiv") === "on",
+		email: formData.get("email"),
+		passwort: formData.get("passwort"),
+		// Leeres Feld -> undefined (Rolle unverändert), nicht null.
+		rolle: formData.get("rolle") || undefined,
+	};
+}

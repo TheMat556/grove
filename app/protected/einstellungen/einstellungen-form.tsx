@@ -11,22 +11,37 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { EinstellungenUpdate } from "@/lib/schemas/einstellungen";
+import {
+	type EinstellungenUpdate,
+	einstellungenFormInput,
+	einstellungenUpdateSchema,
+} from "@/lib/schemas/einstellungen";
+import { formConfig, pruefeMit } from "../_crud/async-form";
 import type { EntityFormState } from "../_crud/entity-actions";
 import { useServerForm } from "../_crud/use-server-form";
 import { updateEinstellungenAction } from "./actions";
 
 type EinstellungenFormProps = {
-	einstellungen: EinstellungenUpdate;
+	einstellungen: EinstellungenUpdate & { version: number };
 };
 
 const initialState: EntityFormState = {};
 
-/** Formular für die globalen Einstellungen; Fehler kommen aus der Server-Action. */
+/**
+ * Formular für die globalen Einstellungen; speichert asynchron – Feldfehler
+ * kommen sofort aus der lokalen Prüfung, der Erfolg aus dem Feedback-Dialog.
+ */
 export function EinstellungenForm({ einstellungen }: EinstellungenFormProps) {
 	const { state, isPending, formProps } = useServerForm(
 		updateEinstellungenAction,
 		initialState,
+		undefined,
+		formConfig(
+			"einstellungen",
+			"update",
+			pruefeMit(einstellungenUpdateSchema, einstellungenFormInput),
+		),
+		einstellungen.version,
 	);
 
 	return (

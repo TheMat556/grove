@@ -11,7 +11,12 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import type { Preisempfehlung } from "@/lib/schemas/preisempfehlung";
+import {
+	type Preisempfehlung,
+	preisempfehlungFormInput,
+	preisempfehlungInsertSchema,
+} from "@/lib/schemas/preisempfehlung";
+import { formConfig, pruefeMit } from "../_crud/async-form";
 import { useServerForm } from "../_crud/use-server-form";
 import {
 	createPreisempfehlungAction,
@@ -25,10 +30,11 @@ type PreisempfehlungFormProps = {
 	mode: "create" | "edit";
 	saisonId: string;
 	produkte: Array<{ id: string; art: string; bezeichnung: string }>;
-	empfehlung?: Preisempfehlung;
+	empfehlung?: Preisempfehlung & { version?: number };
 	onSuccess?: () => void;
 };
 
+/** Formular für eine Preisempfehlung; speichert asynchron (Dialog schließt sofort). */
 export function PreisempfehlungForm({
 	mode,
 	saisonId,
@@ -42,6 +48,12 @@ export function PreisempfehlungForm({
 			: updatePreisempfehlungAction,
 		initialState,
 		onSuccess,
+		formConfig(
+			"preisempfehlung",
+			mode === "create" ? "create" : "update",
+			pruefeMit(preisempfehlungInsertSchema, preisempfehlungFormInput),
+		),
+		mode === "edit" ? empfehlung?.version : undefined,
 	);
 
 	return (

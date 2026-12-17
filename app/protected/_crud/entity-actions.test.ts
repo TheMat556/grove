@@ -10,6 +10,7 @@ vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/lib/data/session", () => ({ assertDarfAendern }));
 
+import { AnfrageKonfliktError } from "@/lib/data/anfrage-schutz";
 import { createEntityActions } from "./entity-actions";
 
 // Zod-Ersatz: die Factory verlangt nur safeParse → { success, data | error }.
@@ -95,6 +96,19 @@ describe("createEntityActions", () => {
 			expect(state).toEqual({ message: "DB kaputt" });
 			expect(revalidatePath).not.toHaveBeenCalled();
 		});
+
+		it("reicht den Request-Schlüssel an create durch", async () => {
+			const { actions, config } = makeConfig();
+			const state = await actions.createAction(
+				{},
+				formDataOf({ $schluessel: "anfrage-1" }),
+			);
+			expect(config.create).toHaveBeenCalledWith(
+				{ feld: "x" },
+				{ schluessel: "anfrage-1" },
+			);
+			expect(state).toEqual({ success: true });
+		});
 	});
 
 	describe("updateAction", () => {
@@ -130,6 +144,54 @@ describe("createEntityActions", () => {
 			});
 			const state = await actions.updateAction({}, formDataOf({ id: "abc" }));
 			expect(state.message).toBe("FK-Verstoß");
+		});
+
+		it("reicht Request-Schlüssel und erwartete Version an update durch", async () => {
+			const { actions, config } = makeConfig();
+			const state = await actions.updateAction(
+				{},
+				formDataOf({
+					id: "abc",
+					$schluessel: "anfrage-1",
+					$version: "3",
+				}),
+			);
+			expect(config.update).toHaveBeenCalledWith(
+				"abc",
+				{ feld: "x" },
+				{ schluessel: "anfrage-1", version: 3 },
+			);
+			expect(state).toEqual({ success: true });
+		});
+
+		it("verweigert ein Update mit Schlüssel aber ohne Version", async () => {
+			const { actions, config } = makeConfig();
+			const state = await actions.updateAction(
+				{},
+				formDataOf({ id: "abc", $schluessel: "anfrage-1" }),
+			);
+			expect(state.endgueltig).toBe(true);
+			expect(config.update).not.toHaveBeenCalled();
+		});
+
+		it("markiert einen Versionskonflikt als endgültig", async () => {
+			const { actions } = makeConfig({
+				update: async () => {
+					throw new AnfrageKonfliktError("Inzwischen geändert.");
+				},
+			});
+			const state = await actions.updateAction(
+				{},
+				formDataOf({
+					id: "abc",
+					$schluessel: "anfrage-1",
+					$version: "3",
+				}),
+			);
+			expect(state).toEqual({
+				message: "Inzwischen geändert.",
+				endgueltig: true,
+			});
 		});
 	});
 

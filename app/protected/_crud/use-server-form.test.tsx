@@ -58,4 +58,45 @@ describe("useServerForm", () => {
 			"Maria Huber",
 		);
 	});
+
+	it("bleibt nach fehlgeschlagenem Journal im blockierenden Modus", async () => {
+		const action = vi.fn().mockResolvedValue({ success: true });
+		const pruefen = vi.fn(() => null);
+		const setItem = vi
+			.spyOn(globalThis.localStorage, "setItem")
+			.mockImplementation(() => {
+				throw new Error("QuotaExceeded");
+			});
+		const { result } = renderHook(() =>
+			useServerForm<TestState>(action, {}, undefined, {
+				entity: "kunde",
+				art: "create",
+				pruefen,
+			}),
+		);
+
+		await act(async () => {
+			result.current.submit(new FormData());
+		});
+		await act(async () => {
+			result.current.submit(new FormData());
+		});
+		setItem.mockRestore();
+
+		expect(pruefen).toHaveBeenCalledTimes(1);
+		expect(action).toHaveBeenCalledTimes(2);
+	});
+
+	it("sendet die erwartete Bearbeitungsversion mit dem FormData", async () => {
+		const action = vi.fn().mockResolvedValue({ success: true });
+		const { result } = renderHook(() =>
+			useServerForm<TestState>(action, {}, undefined, undefined, 7),
+		);
+
+		await act(async () => {
+			result.current.submit(new FormData());
+		});
+
+		expect((action.mock.calls[0][1] as FormData).get("$version")).toBe("7");
+	});
 });

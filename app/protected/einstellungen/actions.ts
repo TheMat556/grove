@@ -1,9 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import {
+	anfrageSchluessel,
+	anfrageVersion,
+	istAnfrageKonflikt,
+} from "@/lib/data/anfrage-schutz";
 import { updateEinstellungen } from "@/lib/data/einstellungen";
 import { assertDarfAendern } from "@/lib/data/session";
-import { einstellungenUpdateSchema } from "@/lib/schemas/einstellungen";
+import {
+	einstellungenFormInput,
+	einstellungenUpdateSchema,
+} from "@/lib/schemas/einstellungen";
 import type { EntityFormState } from "../_crud/entity-actions";
 
 /** Speichert die globalen Einstellungen (SMS-Vorlaufzeit und -Uhrzeit). */
@@ -11,11 +19,9 @@ export async function updateEinstellungenAction(
 	_prevState: EntityFormState,
 	formData: FormData,
 ): Promise<EntityFormState> {
-	const parsed = einstellungenUpdateSchema.safeParse({
-		sms_aktiv: formData.get("sms_aktiv") === "on",
-		sms_vorlauf_tage: formData.get("sms_vorlauf_tage"),
-		sms_uhrzeit: formData.get("sms_uhrzeit"),
-	});
+	const parsed = einstellungenUpdateSchema.safeParse(
+		einstellungenFormInput(formData),
+	);
 
 	if (!parsed.success) {
 		return {
@@ -23,16 +29,30 @@ export async function updateEinstellungenAction(
 		};
 	}
 
+	const schluessel = anfrageSchluessel(formData);
+	const version = anfrageVersion(formData);
+	if (schluessel && version === undefined) {
+		return {
+			message: "Einstellungen konnten nicht gespeichert werden: Version fehlt.",
+			endgueltig: true,
+		};
+	}
+
 	try {
 		// Anmeldung prüfen, zusätzlich zum Proxy – wie bei den CRUD-Actions.
 		await assertDarfAendern();
-		await updateEinstellungen(parsed.data);
+		if (schluessel) {
+			await updateEinstellungen(parsed.data, { schluessel, version });
+		} else {
+			await updateEinstellungen(parsed.data);
+		}
 	} catch (e) {
 		return {
 			message:
 				e instanceof Error
 					? e.message
 					: "Einstellungen konnten nicht gespeichert werden.",
+			...(istAnfrageKonflikt(e) ? { endgueltig: true } : {}),
 		};
 	}
 

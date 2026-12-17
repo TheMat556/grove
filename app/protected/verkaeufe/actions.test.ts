@@ -155,6 +155,20 @@ describe("createVerkaufAction", () => {
 		expect(state.success).toBeUndefined();
 	});
 
+	it("reicht den Request-Schlüssel an den Verkaufs-RPC durch", async () => {
+		const state = await createVerkaufAction(
+			{},
+			formData({ $schluessel: "anfrage-1" }),
+		);
+
+		expect(state.success).toBe(true);
+		expect(create).toHaveBeenCalledWith(
+			expect.objectContaining({ stand_id: standId }),
+			expect.any(Array),
+			{ schluessel: "anfrage-1" },
+		);
+	});
+
 	it("Gäste dürfen nichts anlegen: Meldung statt DB-Aufruf", async () => {
 		assertDarfAendern.mockRejectedValueOnce(
 			new Error("Keine Berechtigung – dein Konto hat nur Leserechte."),
@@ -201,6 +215,35 @@ describe("updateVerkaufAction", () => {
 		const state = await updateVerkaufAction({}, formData());
 
 		expect(state.message).toBeDefined();
+		expect(update).not.toHaveBeenCalled();
+	});
+
+	it("reicht Schlüssel und erwartete Version an den Verkaufs-RPC durch", async () => {
+		const state = await updateVerkaufAction(
+			{},
+			formData({
+				id: verkaufId,
+				$schluessel: "anfrage-1",
+				$version: "4",
+			}),
+		);
+
+		expect(state.success).toBe(true);
+		expect(update).toHaveBeenCalledWith(
+			verkaufId,
+			expect.objectContaining({ stand_id: standId }),
+			expect.any(Array),
+			{ schluessel: "anfrage-1", version: 4 },
+		);
+	});
+
+	it("verweigert ein Update mit Schlüssel aber ohne Version", async () => {
+		const state = await updateVerkaufAction(
+			{},
+			formData({ id: verkaufId, $schluessel: "anfrage-1" }),
+		);
+
+		expect(state.endgueltig).toBe(true);
 		expect(update).not.toHaveBeenCalled();
 	});
 });
