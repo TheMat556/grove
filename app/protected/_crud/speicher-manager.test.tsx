@@ -121,7 +121,6 @@ describe("speichereAsync", () => {
 		const eintraege = useSpeicherStore.getState().eintraege;
 		expect(eintraege[0].status).toBe("fehlgeschlagen");
 		expect(eintraege[0].nachricht).toBe("NetworkError");
-		expect(eintraege[0].endgueltig).toBeFalsy();
 	});
 
 	it("entfernt endgültige Validierungsfehler aus dem Journal", async () => {
@@ -142,8 +141,7 @@ describe("speichereAsync", () => {
 		// bringt nichts -> kein Replay, aber Fehler im Dialog melden.
 		expect(journalLesen()).toHaveLength(0);
 		const eintraege = useSpeicherStore.getState().eintraege;
-		expect(eintraege[0].status).toBe("fehlgeschlagen");
-		expect(eintraege[0].endgueltig).toBe(true);
+		expect(eintraege[0].status).toBe("endgueltig");
 	});
 
 	it("behält Serverfehler mit Meldung für den Retry im Journal", async () => {
@@ -163,7 +161,7 @@ describe("speichereAsync", () => {
 		expect(journalLesen()).toHaveLength(1);
 		const eintraege = useSpeicherStore.getState().eintraege;
 		expect(eintraege[0].nachricht).toBe("Keine Berechtigung.");
-		expect(eintraege[0].endgueltig).toBeFalsy();
+		expect(eintraege[0].status).toBe("fehlgeschlagen");
 	});
 });
 
@@ -280,6 +278,7 @@ describe("SpeicherFeedback", () => {
 			await screen.findByRole("heading", { name: "Speichern fehlgeschlagen" }),
 		).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Close" }));
+		expect(useSpeicherStore.getState().eintraege[0].status).toBe("geparkt");
 
 		await act(async () => {
 			window.dispatchEvent(new Event("online"));

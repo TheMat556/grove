@@ -125,6 +125,36 @@ function produktLabel(
 	}`;
 }
 
+/** Schnellwahl-Buttons für Preis oder Höhe einer Position. */
+function vorschlaege(
+	label: string,
+	optionen: number[],
+	aktiv: number | null,
+	onWahl: (wert: number) => void,
+	format: (wert: number) => string = String,
+	ariaLabel?: (wert: number) => string,
+) {
+	if (optionen.length === 0) return null;
+	return (
+		<div className="flex flex-wrap items-center gap-1.5">
+			<span className="text-xs text-muted-foreground">{label}:</span>
+			{optionen.map((wert) => (
+				<Button
+					key={wert}
+					type="button"
+					size="sm"
+					variant={aktiv === wert ? "default" : "outline"}
+					aria-pressed={aktiv === wert}
+					aria-label={ariaLabel?.(wert)}
+					onClick={() => onWahl(wert)}
+				>
+					{format(wert)}
+				</Button>
+			))}
+		</div>
+	);
+}
+
 type VerkaufFormProps = {
 	saisonId: string;
 	staende: Array<{ id: string; bezeichnung: string }>;
@@ -331,56 +361,24 @@ export function VerkaufForm({
 											/>
 										</Field>
 
-										{feld === "einzelpreis" && preisVorschlaege.length > 0 && (
-											<div className="flex flex-wrap items-center gap-1.5">
-												<span className="text-xs text-muted-foreground">
-													Preis:
-												</span>
-												{preisVorschlaege.map((preis) => (
-													<Button
-														key={preis}
-														type="button"
-														size="sm"
-														variant={
-															zeile.einzelpreis === preis
-																? "default"
-																: "outline"
-														}
-														aria-pressed={zeile.einzelpreis === preis}
-														onClick={() =>
-															aendern(zeile.key, { einzelpreis: preis })
-														}
-													>
-														{euroFormat.format(preis)}
-													</Button>
-												))}
-											</div>
-										)}
+										{feld === "einzelpreis" &&
+											vorschlaege(
+												"Preis",
+												preisVorschlaege,
+												zeile.einzelpreis,
+												(preis) => aendern(zeile.key, { einzelpreis: preis }),
+												(preis) => euroFormat.format(preis),
+											)}
 
-										{feld === "hoehe_cm" && hoehen.length > 0 && (
-											<div className="flex flex-wrap items-center gap-1.5">
-												<span className="text-xs text-muted-foreground">
-													Höhe:
-												</span>
-												{hoehen.map((hoehe) => (
-													<Button
-														key={hoehe}
-														type="button"
-														size="sm"
-														variant={
-															zeile.hoehe_cm === hoehe ? "default" : "outline"
-														}
-														aria-pressed={zeile.hoehe_cm === hoehe}
-														aria-label={`${hoehe} cm`}
-														onClick={() =>
-															aendern(zeile.key, { hoehe_cm: hoehe })
-														}
-													>
-														{hoehe}
-													</Button>
-												))}
-											</div>
-										)}
+										{feld === "hoehe_cm" &&
+											vorschlaege(
+												"Höhe",
+												hoehen,
+												zeile.hoehe_cm,
+												(hoehe) => aendern(zeile.key, { hoehe_cm: hoehe }),
+												undefined,
+												(hoehe) => `${hoehe} cm`,
+											)}
 									</Fragment>
 								))}
 							</div>

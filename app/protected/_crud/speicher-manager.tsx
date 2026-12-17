@@ -22,7 +22,12 @@ import { ENTITY_LABEL, type EntityName } from "./async-form";
 import type { EntityFormState, FormAktion } from "./entity-actions";
 import { wiederholeAnfrageAction } from "./wiederholen";
 
-type Status = "laeuft" | "erfolgt" | "fehlgeschlagen";
+type Status =
+	| "laeuft"
+	| "erfolgt"
+	| "fehlgeschlagen"
+	| "endgueltig"
+	| "geparkt";
 
 type SpeicherEintrag = {
 	schluessel: string;
@@ -31,8 +36,6 @@ type SpeicherEintrag = {
 	status: Status;
 	/** Fehlertext für den Fehler-Dialog. */
 	nachricht?: string;
-	/** true = Validierungsfehler: erneuter Versuch mit denselben Daten sinnlos. */
-	endgueltig?: boolean;
 };
 
 function erfolgsMeldung(label: string, art: AnfrageArt) {
@@ -52,18 +55,17 @@ export const useSpeicherStore = create<{
 		schluessel: string,
 		status: Status,
 		nachricht?: string,
-		endgueltig?: boolean,
 	) => void;
 	abschliessen: (schluessel: string) => void;
 }>((set) => ({
 	eintraege: [],
 	hinzufuegen: (eintrag) =>
 		set((state) => ({ eintraege: [...state.eintraege, eintrag] })),
-	statusSetzen: (schluessel, status, nachricht, endgueltig) =>
+	statusSetzen: (schluessel, status, nachricht) =>
 		set((state) => ({
 			eintraege: state.eintraege.map((eintrag) =>
 				eintrag.schluessel === schluessel
-					? { ...eintrag, status, nachricht, endgueltig }
+					? { ...eintrag, status, nachricht }
 					: eintrag,
 			),
 		})),
@@ -82,9 +84,6 @@ export const useSpeicherStore = create<{
  * außerhalb des Zustands – Action-Referenzen sind nicht serialisierbar.
  */
 const laeufe = new Map<string, () => Promise<EntityFormState>>();
-
-/** Weggeklickte Fehler, die beim Online-Event trotzdem wiederholt werden. */
-const geparkt = new Map<string, SpeicherEintrag>();
 
 /**
  * Speichert ein (client-seitig bereits geprüftes) Formular im Hintergrund.
@@ -152,9 +151,8 @@ async function ausfuehren(schluessel: string): Promise<void> {
 		.getState()
 		.statusSetzen(
 			schluessel,
-			"fehlgeschlagen",
+			endgueltig ? "endgueltig" : "fehlgeschlagen",
 			state.message ?? "Bitte Eingaben prüfen.",
-			endgueltig,
 		);
 }
 
@@ -170,13 +168,15 @@ function wiederholen(schluessel: string): void {
  * wiederholt.
  */
 function parken(schluessel: string): void {
-	const eintrag = useSpeicherStore
-		.getState()
-		.eintraege.find((eintrag) => eintrag.schluessel === schluessel);
-	if (eintrag?.status === "fehlgeschlagen" && !eintrag.endgueltig) {
-		geparkt.set(schluessel, eintrag);
+	const store = useSpeicherStore.getState();
+	const eintrag = store.eintraege.find(
+		(eintrag) => eintrag.schluessel === schluessel,
+	);
+	if (eintrag?.status === "fehlgeschlagen") {
+		store.statusSetzen(schluessel, "geparkt");
+	} else {
+		store.abschliessen(schluessel);
 	}
-	useSpeicherStore.getState().abschliessen(schluessel);
 }
 
 /** Verwerfen: endgültig aufgeben, auch aus dem Journal entfernen. */
@@ -207,7 +207,6 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 		if (replayFuer.current === konto) return () => journalBenutzerSetzen(null);
 		replayFuer.current = konto;
 		laeufe.clear();
-		geparkt.clear();
 		useSpeicherStore.setState({ eintraege: [] });
 		void ausstehendeWiederholen(benutzerId);
 		return () => journalBenutzerSetzen(null);
@@ -218,19 +217,12 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 		// erneut senden, ohne die App neu zu öffnen.
 		const beiOnline = () => {
 			for (const eintrag of useSpeicherStore.getState().eintraege) {
-				if (eintrag.status === "fehlgeschlagen" && !eintrag.endgueltig) {
+				if (
+					eintrag.status === "fehlgeschlagen" ||
+					eintrag.status === "geparkt"
+				) {
 					wiederholen(eintrag.schluessel);
 				}
-			}
-			for (const [schluessel, eintrag] of geparkt) {
-				geparkt.delete(schluessel);
-				useSpeicherStore.getState().hinzufuegen({
-					...eintrag,
-					status: "laeuft",
-					nachricht: undefined,
-					endgueltig: undefined,
-				});
-				void ausfuehren(schluessel);
 			}
 		};
 		window.addEventListener("online", beiOnline);
@@ -241,7 +233,8 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 	const erfolgte = eintraege.filter((eintrag) => eintrag.status === "erfolgt");
 	// Ein Dialog nach dem anderen: Der Fehler hat Vorrang, der Erfolg folgt.
 	const fehler = eintraege.find(
-		(eintrag) => eintrag.status === "fehlgeschlagen",
+		(eintrag) =>
+			eintrag.status === "fehlgeschlagen" || eintrag.status === "endgueltig",
 	);
 
 	return (
@@ -313,7 +306,7 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 							</DialogTitle>
 							<DialogDescription>
 								{fehler.nachricht}
-								{!fehler.endgueltig && (
+								{fehler.status === "fehlgeschlagen" && (
 									<>
 										{" "}
 										Die Speicherung wird automatisch wiederholt, sobald die
@@ -324,7 +317,7 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 							</DialogDescription>
 						</DialogHeader>
 						<div className="flex justify-end gap-2">
-							{fehler.endgueltig ? (
+							{fehler.status === "endgueltig" ? (
 								<Button
 									autoFocus
 									variant="outline"
