@@ -3,6 +3,17 @@ import type { FormEvent } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { useServerForm } from "./use-server-form";
 
+vi.mock("./anfrage-journal", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./anfrage-journal")>();
+	return {
+		...actual,
+		journalieren: vi.fn(() => ({
+			schluessel: "test-schluessel",
+			dauerhaft: false,
+		})),
+	};
+});
+
 type TestState = { success?: boolean; errors?: Record<string, string[]> };
 
 describe("useServerForm", () => {
@@ -62,11 +73,6 @@ describe("useServerForm", () => {
 	it("bleibt nach fehlgeschlagenem Journal im blockierenden Modus", async () => {
 		const action = vi.fn().mockResolvedValue({ success: true });
 		const pruefen = vi.fn(() => null);
-		const setItem = vi
-			.spyOn(globalThis.localStorage, "setItem")
-			.mockImplementation(() => {
-				throw new Error("QuotaExceeded");
-			});
 		const { result } = renderHook(() =>
 			useServerForm<TestState>(action, {}, undefined, {
 				entity: "kunde",
@@ -81,7 +87,6 @@ describe("useServerForm", () => {
 		await act(async () => {
 			result.current.submit(new FormData());
 		});
-		setItem.mockRestore();
 
 		expect(pruefen).toHaveBeenCalledTimes(1);
 		expect(action).toHaveBeenCalledTimes(2);
