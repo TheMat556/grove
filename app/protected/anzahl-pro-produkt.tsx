@@ -64,7 +64,7 @@ export function AnzahlProProduktCard({
 									/>
 								</div>
 								<span
-									className="line-clamp-2 w-full text-center text-xs leading-4 text-muted-foreground"
+									className="w-full break-words text-center text-xs leading-4 text-muted-foreground"
 									title={zeile.produkt}
 								>
 									{zeile.produkt}

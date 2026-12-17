@@ -23,7 +23,11 @@ import type { EntityFormState, FormAktion } from "./entity-actions";
 import { wiederholeAnfrageAction } from "./wiederholen";
 
 type Status =
-	"laeuft" | "erfolgt" | "fehlgeschlagen" | "endgueltig" | "geparkt";
+	| "laeuft"
+	| "erfolgt"
+	| "fehlgeschlagen"
+	| "endgueltig"
+	| "geparkt";
 
 type SpeicherEintrag = {
 	schluessel: string;
@@ -262,7 +266,10 @@ export function SpeicherFeedback({ benutzerId }: { benutzerId?: string }) {
 					className="pointer-events-none fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom)+1rem)] z-40 flex justify-center px-4 md:bottom-4"
 				>
 					<p className="flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-xs font-medium text-background shadow-lg">
-						<CheckCircle2 aria-hidden className="size-3.5 text-emerald-400" />
+						<CheckCircle2
+							aria-hidden
+							className="size-3.5 text-emerald-400 dark:text-emerald-600"
+						/>
 						Gespeichert
 					</p>
 				</div>
