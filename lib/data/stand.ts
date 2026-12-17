@@ -1,3 +1,4 @@
+import type { SchreibOptionen } from "@/lib/data/anfrage-schutz";
 import { createCrud } from "@/lib/data/crud";
 import {
 	createStandort,
@@ -27,7 +28,10 @@ export const createStand = crud.create;
 export const updateStand = crud.update;
 export const deleteStand = crud.remove;
 
-export type StandMitStandort = Stand & { standort: Standort | null };
+export type StandMitStandort = Stand & {
+	version?: number;
+	standort: (Standort & { version?: number }) | null;
+};
 
 /** Liste für die UI: Stand-Datensatz inkl. des zugehörigen Standorts. */
 export async function getStaendeMitStandort(): Promise<StandMitStandort[]> {
@@ -51,18 +55,27 @@ export async function getStaendeMitStandort(): Promise<StandMitStandort[]> {
  * ponytail: keine DB-Transaktion – schlägt tb_stand fehl, wird der gerade
  * angelegte Standort wieder entfernt; RPC erst, wenn das Risiko real wird.
  */
-export async function createStandMitStandort(input: StandMitStandortInput) {
-	const standort = await createStandort({
+export async function createStandMitStandort(
+	input: StandMitStandortInput,
+	optionen?: SchreibOptionen,
+) {
+	const standortWerte = {
 		plz: input.plz,
 		ort: input.ort,
 		adresse: input.adresse,
-	});
+	};
+	const standort = optionen
+		? await createStandort(standortWerte, optionen)
+		: await createStandort(standortWerte);
+	const standWerte = {
+		standort_id: standort.id,
+		bezeichnung: input.bezeichnung,
+	};
 
 	try {
-		return await createStand({
-			standort_id: standort.id,
-			bezeichnung: input.bezeichnung,
-		});
+		return optionen
+			? await createStand(standWerte, optionen)
+			: await createStand(standWerte);
 	} catch (e) {
 		await deleteStandort(standort.id).catch(() => {});
 		throw e;
@@ -77,16 +90,23 @@ export async function createStandMitStandort(input: StandMitStandortInput) {
 export async function updateStandMitStandort(
 	id: string,
 	input: StandMitStandortInput,
+	optionen?: SchreibOptionen,
 ) {
 	const stand = await getStand(id);
 	if (!stand) throw new Error("Stand nicht gefunden.");
 
+	// Zuerst den Stand samt Versionsprüfung schreiben: Ist das Formular veraltet,
+	// darf auch der Standort nicht mehr überschrieben werden.
+	if (optionen) {
+		await updateStand(id, { bezeichnung: input.bezeichnung }, optionen);
+	} else {
+		await updateStand(id, { bezeichnung: input.bezeichnung });
+	}
 	await updateStandort(stand.standort_id, {
 		plz: input.plz,
 		ort: input.ort,
 		adresse: input.adresse,
 	});
-	await updateStand(id, { bezeichnung: input.bezeichnung });
 }
 
 /** Löscht Stand + Standort; ein noch von anderen Ständen genutzter Standort bleibt. */

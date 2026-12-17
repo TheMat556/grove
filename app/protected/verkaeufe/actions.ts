@@ -1,7 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { mitAnfrage } from "@/lib/data/anfrage-journal";
+import {
+	anfrageSchluessel,
+	anfrageVersion,
+	istAnfrageKonflikt,
+} from "@/lib/data/anfrage-schutz";
 import { assertDarfAendern } from "@/lib/data/session";
 import {
 	createVerkaufMitPositionen,
@@ -37,29 +41,31 @@ async function createVerkaufAction(
 	if (!parsed.ok) return parsed.state;
 
 	const { positionen, ...kopf } = parsed.data;
+	const kopfMitPreis = {
+		...kopf,
+		reservierung_id: null,
+		preis_gesamt: preisGesamt(positionen),
+	};
+	const schluessel = anfrageSchluessel(formData);
 
-	const antwort = await mitAnfrage(formData, async () => {
-		try {
-			const verkauf = await createVerkaufMitPositionen(
-				{
-					...kopf,
-					reservierung_id: null,
-					preis_gesamt: preisGesamt(positionen),
-				},
-				positionen,
-			);
-			return { success: true, verkauf, positionen };
-		} catch (e) {
-			return {
-				message:
-					e instanceof Error
-						? e.message
-						: "Verkauf konnte nicht angelegt werden.",
-			};
-		}
-	});
-	if ("success" in antwort) revalidatePath("/protected/verkaeufe");
-	return antwort;
+	try {
+		await assertDarfAendern();
+		const verkauf = schluessel
+			? await createVerkaufMitPositionen(kopfMitPreis, positionen, {
+					schluessel,
+				})
+			: await createVerkaufMitPositionen(kopfMitPreis, positionen);
+		revalidatePath("/protected/verkaeufe");
+		return { success: true, verkauf, positionen };
+	} catch (e) {
+		return {
+			message:
+				e instanceof Error
+					? e.message
+					: "Verkauf konnte nicht angelegt werden.",
+			...(istAnfrageKonflikt(e) ? { endgueltig: true } : {}),
+		};
+	}
 }
 
 /** Ändert Kopf (Stand, Aktion, Anmerkung) und ersetzt die Positionen. */
@@ -74,26 +80,34 @@ async function updateVerkaufAction(
 	if (!parsed.ok) return parsed.state;
 
 	const { positionen, ...kopf } = parsed.data;
+	const schluessel = anfrageSchluessel(formData);
+	const version = anfrageVersion(formData);
+	if (schluessel && version === undefined) {
+		return {
+			message: "Verkauf konnte nicht aktualisiert werden: Version fehlt.",
+			endgueltig: true,
+		};
+	}
 
-	const antwort = await mitAnfrage(formData, async () => {
-		try {
-			const verkauf = await updateVerkaufMitPositionen(
-				id.data,
-				kopf,
-				positionen,
-			);
-			return { success: true, verkauf, positionen };
-		} catch (e) {
-			return {
-				message:
-					e instanceof Error
-						? e.message
-						: "Verkauf konnte nicht aktualisiert werden.",
-			};
-		}
-	});
-	if ("success" in antwort) revalidatePath("/protected/verkaeufe");
-	return antwort;
+	try {
+		await assertDarfAendern();
+		const verkauf = schluessel
+			? await updateVerkaufMitPositionen(id.data, kopf, positionen, {
+					schluessel,
+					version,
+				})
+			: await updateVerkaufMitPositionen(id.data, kopf, positionen);
+		revalidatePath("/protected/verkaeufe");
+		return { success: true, verkauf, positionen };
+	} catch (e) {
+		return {
+			message:
+				e instanceof Error
+					? e.message
+					: "Verkauf konnte nicht aktualisiert werden.",
+			...(istAnfrageKonflikt(e) ? { endgueltig: true } : {}),
+		};
+	}
 }
 
 /** Löscht einen Verkauf samt Positionen. */

@@ -140,9 +140,9 @@ async function ausfuehren(schluessel: string): Promise<void> {
 		return;
 	}
 
-	// Feldfehler aus der Server-Validierung: mit denselben Daten nicht
-	// wiederholbar -> endgültig, auch aus dem Journal.
-	const endgueltig = !!state.errors && !state.message;
+	// Feldfehler aus der Server-Validierung oder Versionskonflikt: mit denselben
+	// Daten nicht wiederholbar -> endgültig, auch aus dem Journal.
+	const endgueltig = state.endgueltig ?? (!!state.errors && !state.message);
 	if (endgueltig) {
 		eintragEntfernen(schluessel);
 		laeufe.delete(schluessel);

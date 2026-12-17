@@ -30,7 +30,7 @@ type PreisempfehlungFormProps = {
 	mode: "create" | "edit";
 	saisonId: string;
 	produkte: Array<{ id: string; art: string; bezeichnung: string }>;
-	empfehlung?: Preisempfehlung;
+	empfehlung?: Preisempfehlung & { version?: number };
 	onSuccess?: () => void;
 };
 
@@ -53,6 +53,7 @@ export function PreisempfehlungForm({
 			mode === "create" ? "create" : "update",
 			pruefeMit(preisempfehlungInsertSchema, preisempfehlungFormInput),
 		),
+		mode === "edit" ? empfehlung?.version : undefined,
 	);
 
 	return (

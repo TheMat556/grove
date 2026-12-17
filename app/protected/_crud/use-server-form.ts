@@ -39,6 +39,8 @@ export function useServerForm<S extends EntityFormState>(
 	initialState: S,
 	onSuccess?: (state: S) => void,
 	config?: FormConfig,
+	/** Beim Bearbeiten: Version, die beim Laden des Datensatzes gesehen wurde. */
+	version?: number,
 ) {
 	// Casts nur, weil create- und update-Action eines Entity unterschiedlich
 	// schmale Zustandstypen liefern; zur Laufzeit ist es dieselbe Funktion.
@@ -95,6 +97,7 @@ export function useServerForm<S extends EntityFormState>(
 	const [laeuft, setLaeuft] = useState(false);
 
 	const submit = (formData: FormData) => {
+		if (version !== undefined) formData.set("$version", String(version));
 		if (blockierend) {
 			if (config) {
 				journalSchluessel.current = journalieren(formData, config).schluessel;

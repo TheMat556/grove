@@ -163,6 +163,25 @@ describe("speichereAsync", () => {
 		expect(eintraege[0].nachricht).toBe("Keine Berechtigung.");
 		expect(eintraege[0].status).toBe("fehlgeschlagen");
 	});
+
+	it("entfernt einen endgültigen Serverkonflikt aus dem Journal", async () => {
+		const action = vi.fn().mockResolvedValue({
+			message: "Inzwischen geändert.",
+			endgueltig: true,
+		});
+
+		await act(async () => {
+			await speichere({
+				action,
+				formData: new FormData(),
+				entity: "kunde",
+				art: "update",
+			});
+		});
+
+		expect(journalLesen()).toHaveLength(0);
+		expect(useSpeicherStore.getState().eintraege[0].status).toBe("endgueltig");
+	});
 });
 
 describe("SpeicherFeedback", () => {

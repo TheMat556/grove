@@ -22,7 +22,7 @@ import { useServerForm } from "../_crud/use-server-form";
 import { updateEinstellungenAction } from "./actions";
 
 type EinstellungenFormProps = {
-	einstellungen: EinstellungenUpdate;
+	einstellungen: EinstellungenUpdate & { version: number };
 };
 
 const initialState: EntityFormState = {};
@@ -41,6 +41,7 @@ export function EinstellungenForm({ einstellungen }: EinstellungenFormProps) {
 			"update",
 			pruefeMit(einstellungenUpdateSchema, einstellungenFormInput),
 		),
+		einstellungen.version,
 	);
 
 	return (

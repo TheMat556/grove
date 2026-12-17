@@ -1,7 +1,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ZodError, ZodType } from "zod";
-import { mitAnfrage } from "@/lib/data/anfrage-journal";
+import {
+	anfrageSchluessel,
+	anfrageVersion,
+	istAnfrageKonflikt,
+	type SchreibOptionen,
+} from "@/lib/data/anfrage-schutz";
 import { assertDarfAendern } from "@/lib/data/session";
 
 /**
@@ -13,6 +18,8 @@ export type EntityFormState = {
 	errors?: Record<string, string[]>;
 	message?: string;
 	success?: boolean;
+	/** Ein erneuter Versuch mit denselben Daten kann nicht mehr erfolgreich sein. */
+	endgueltig?: boolean;
 };
 
 type EntityActionsConfig<T> = {
@@ -40,13 +47,17 @@ type EntityActionsConfig<T> = {
 	 * Optional: Entitäten ohne Create (z. B. Profil, tb_profil.id == auth.users.id)
 	 * lassen create() weg und exportieren createAction nicht.
 	 */
-	create?: (input: T) => Promise<unknown>;
+	create?: (input: T, optionen?: SchreibOptionen) => Promise<unknown>;
 	/**
 	 * Optional: Ergänzt den Erfolgs-Zustand von createAction() um Daten aus der
 	 * Rückgabe von create() (row), z. B. { kunde: row } für Inline-Dialoge.
 	 */
 	createSuccess?: (row: unknown) => object;
-	update: (id: string, input: T) => Promise<unknown>;
+	update: (
+		id: string,
+		input: T,
+		optionen?: SchreibOptionen,
+	) => Promise<unknown>;
 	/**
 	 * Optional: Entitäten ohne Delete (z. B. Profil) lassen remove() weg und
 	 * exportieren deleteAction nicht.
@@ -121,21 +132,23 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 				return { errors: toFieldErrors(parsed.error) };
 			}
 
-			const antwort = await mitAnfrage(formData, async () => {
-				try {
-					const row = await create(parsed.data as T);
-					return { success: true, ...createSuccess?.(row) };
-				} catch (e) {
-					return {
-						message:
-							e instanceof Error
-								? e.message
-								: `${labels.singular} konnte nicht angelegt werden.`,
-					};
-				}
-			});
-			if ("success" in antwort) revalidatePath(revalidatePathValue);
-			return antwort;
+			const schluessel = anfrageSchluessel(formData);
+			try {
+				await assertDarfAendern();
+				const row = schluessel
+					? await create(parsed.data as T, { schluessel })
+					: await create(parsed.data as T);
+				revalidatePath(revalidatePathValue);
+				return { success: true, ...createSuccess?.(row) };
+			} catch (e) {
+				return {
+					message:
+						e instanceof Error
+							? e.message
+							: `${labels.singular} konnte nicht angelegt werden.`,
+					...(istAnfrageKonflikt(e) ? { endgueltig: true } : {}),
+				};
+			}
 		},
 
 		updateAction: async (
@@ -157,21 +170,32 @@ export function createEntityActions<T>(config: EntityActionsConfig<T>) {
 				return { errors: toFieldErrors(parsed.error) };
 			}
 
-			const antwort = await mitAnfrage(formData, async () => {
-				try {
+			const schluessel = anfrageSchluessel(formData);
+			const version = anfrageVersion(formData);
+			if (schluessel && version === undefined) {
+				return {
+					message: `${labels.singular} konnte nicht aktualisiert werden: Version fehlt.`,
+					endgueltig: true,
+				};
+			}
+			try {
+				await assertDarfAendern();
+				if (schluessel) {
+					await update(id, parsed.data as T, { schluessel, version });
+				} else {
 					await update(id, parsed.data as T);
-					return { success: true };
-				} catch (e) {
-					return {
-						message:
-							e instanceof Error
-								? e.message
-								: `${labels.singular} konnte nicht aktualisiert werden.`,
-					};
 				}
-			});
-			if ("success" in antwort) revalidatePath(revalidatePathValue);
-			return antwort;
+				revalidatePath(revalidatePathValue);
+				return { success: true };
+			} catch (e) {
+				return {
+					message:
+						e instanceof Error
+							? e.message
+							: `${labels.singular} konnte nicht aktualisiert werden.`,
+					...(istAnfrageKonflikt(e) ? { endgueltig: true } : {}),
+				};
+			}
 		},
 
 		deleteAction: async (formData: FormData): Promise<void> => {

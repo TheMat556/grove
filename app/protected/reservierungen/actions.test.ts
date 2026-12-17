@@ -3,14 +3,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // "use server"-Datei: Session + next/cache gestubbt, darunter der gemeinsame
 // entity-actions-Factory-Pfad; die Datenfunktionen sind gemockt.
-const { revalidatePath, data, createMitVerkauf, createKunde } = vi.hoisted(
-	() => ({
-		revalidatePath: vi.fn(),
-		data: { create: vi.fn(), update: vi.fn(), remove: vi.fn() },
-		createMitVerkauf: vi.fn(),
-		createKunde: vi.fn(),
-	}),
-);
+const {
+	revalidatePath,
+	data,
+	createMitVerkauf,
+	createKunde,
+	findBySchluessel,
+} = vi.hoisted(() => ({
+	revalidatePath: vi.fn(),
+	data: { create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+	createMitVerkauf: vi.fn(),
+	createKunde: vi.fn(),
+	findBySchluessel: vi.fn(),
+}));
 
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
@@ -21,6 +26,7 @@ vi.mock("@/lib/data/kunde", () => ({ createKunde }));
 vi.mock("@/lib/data/reservierung", () => ({
 	createReservierungMitProfil: data.create,
 	createReservierungMitVerkauf: createMitVerkauf,
+	findReservierungNachSchluessel: findBySchluessel,
 	updateReservierung: data.update,
 	deleteReservierung: data.remove,
 }));
@@ -72,6 +78,7 @@ describe("reservierungen actions", () => {
 		createMitVerkauf.mockResolvedValue({});
 		data.update.mockResolvedValue({});
 		createKunde.mockResolvedValue({ id: neuerKundeId, name: "Neue Familie" });
+		findBySchluessel.mockResolvedValue(null);
 	});
 
 	it("create: legt Reservierung an, Anzahlung als Zahl, ohne Status", async () => {
@@ -94,6 +101,38 @@ describe("reservierungen actions", () => {
 		expect(data.create.mock.calls[0][0].status).toBeUndefined();
 		expect(createMitVerkauf).not.toHaveBeenCalled();
 		expect(revalidatePath).toHaveBeenCalledWith("/protected/reservierungen");
+	});
+
+	it("create: Replay erkennt eine bereits angelegte Reservierung vor der Datumsprüfung", async () => {
+		findBySchluessel.mockResolvedValueOnce({ id: reservierungId });
+		const state = await createReservierungAction(
+			{},
+			formData({
+				...basis,
+				geplantes_datum: isoInTagen(-1),
+				$schluessel: "anfrage-1",
+			}),
+		);
+
+		expect(state).toEqual({ success: true });
+		expect(findBySchluessel).toHaveBeenCalledWith("anfrage-1");
+		expect(data.create).not.toHaveBeenCalled();
+	});
+
+	it("create: reicht den Request-Schlüssel an die Datenfunktionen durch", async () => {
+		const state = await createReservierungAction(
+			{},
+			formData({
+				...basis,
+				$schluessel: "anfrage-1",
+			}),
+		);
+
+		expect(state).toEqual({ success: true });
+		expect(data.create).toHaveBeenCalledWith(
+			expect.objectContaining({ kunde_id: kundeId }),
+			{ schluessel: "anfrage-1" },
+		);
 	});
 
 	it("create: legt Reservierung und Verknüpfung atomar an, wenn verkauf_id gesetzt ist", async () => {

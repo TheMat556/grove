@@ -2,12 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { mitAnfrage } from "@/lib/data/anfrage-journal";
+import {
+	anfrageSchluessel,
+	istAnfrageKonflikt,
+} from "@/lib/data/anfrage-schutz";
 import { createKunde } from "@/lib/data/kunde";
 import {
 	createReservierungMitProfil,
 	createReservierungMitVerkauf,
 	deleteReservierung,
+	findReservierungNachSchluessel,
 	updateReservierung,
 } from "@/lib/data/reservierung";
 import { assertDarfAendern } from "@/lib/data/session";
@@ -37,61 +41,92 @@ async function createReservierungAction(
 	_prevState: ReservierungFormState,
 	formData: FormData,
 ): Promise<ReservierungFormState> {
-	// Der Replay-Schutz in mitAnfrage greift vor der Validierung: Ist diese
-	// Reservierung bereits angelegt, ist sie Erfolg – auch wenn das geplante
-	// Datum inzwischen in der Vergangenheit liegt.
+	const schluessel = anfrageSchluessel(formData);
 	const verkaufId = uuidSchema.safeParse(formData.get("verkauf_id"));
-	const antwort = await mitAnfrage(formData, async () => {
-		// Inline-Panel „Neuer Kunde": ein Klick auf „Reservierung anlegen" legt den
-		// Kunden mit an, statt erst „Kunde anlegen" zu verlangen.
-		const validierung = validiereReservierungFormular(formData);
-		if (!validierung.ok) return { errors: validierung.errors };
 
-		let neuerKundeDatensatz: { id: string; name: string } | undefined;
-		if (validierung.kunde) {
-			try {
-				neuerKundeDatensatz = await createKunde(validierung.kunde);
-			} catch (e) {
-				return {
-					message:
-						e instanceof Error
-							? e.message
-							: "Kunde konnte nicht angelegt werden.",
-				};
-			}
-		}
+	try {
+		await assertDarfAendern();
+	} catch (e) {
+		return {
+			message: e instanceof Error ? e.message : "Keine Berechtigung.",
+		};
+	}
 
-		const daten = neuerKundeDatensatz
-			? { ...validierung.data, kunde_id: neuerKundeDatensatz.id }
-			: validierung.data;
-
+	if (schluessel) {
 		try {
-			if (verkaufId.success) {
-				await createReservierungMitVerkauf(daten, verkaufId.data);
-			} else {
-				await createReservierungMitProfil(daten);
+			// Ein Replay einer bereits angelegten Reservierung ist Erfolg – auch
+			// wenn das geplante Datum inzwischen in der Vergangenheit liegt.
+			if (await findReservierungNachSchluessel(schluessel)) {
+				revalidatePath("/protected/reservierungen");
+				if (verkaufId.success) revalidatePath("/protected/verkaeufe");
+				return { success: true };
 			}
 		} catch (e) {
 			return {
 				message:
 					e instanceof Error
 						? e.message
-						: "Reservierung konnte nicht angelegt werden.",
-				// Kunde ist bereits angelegt: Auswahl im Formular nachziehen, damit ein
-				// zweiter Klick keinen doppelten Kunden erzeugt.
-				kunde: neuerKundeDatensatz,
+						: "Reservierung konnte nicht geladen werden.",
 			};
 		}
-
-		return { success: true };
-	});
-	if ("success" in antwort) {
-		revalidatePath("/protected/reservierungen");
-		if (verkaufId.success) revalidatePath("/protected/verkaeufe");
 	}
-	return antwort;
-}
 
+	// Inline-Panel „Neuer Kunde": ein Klick auf „Reservierung anlegen" legt den
+	// Kunden mit an, statt erst „Kunde anlegen" zu verlangen.
+	const validierung = validiereReservierungFormular(formData);
+	if (!validierung.ok) return { errors: validierung.errors };
+
+	let neuerKundeDatensatz: { id: string; name: string } | undefined;
+	if (validierung.kunde) {
+		try {
+			neuerKundeDatensatz = schluessel
+				? await createKunde(validierung.kunde, { schluessel })
+				: await createKunde(validierung.kunde);
+		} catch (e) {
+			return {
+				message:
+					e instanceof Error
+						? e.message
+						: "Kunde konnte nicht angelegt werden.",
+			};
+		}
+	}
+
+	const daten = neuerKundeDatensatz
+		? { ...validierung.data, kunde_id: neuerKundeDatensatz.id }
+		: validierung.data;
+
+	try {
+		if (verkaufId.success) {
+			if (schluessel) {
+				await createReservierungMitVerkauf(daten, verkaufId.data, {
+					schluessel,
+				});
+			} else {
+				await createReservierungMitVerkauf(daten, verkaufId.data);
+			}
+		} else if (schluessel) {
+			await createReservierungMitProfil(daten, { schluessel });
+		} else {
+			await createReservierungMitProfil(daten);
+		}
+	} catch (e) {
+		return {
+			message:
+				e instanceof Error
+					? e.message
+					: "Reservierung konnte nicht angelegt werden.",
+			// Kunde ist bereits angelegt: Auswahl im Formular nachziehen, damit ein
+			// zweiter Klick keinen doppelten Kunden erzeugt.
+			kunde: neuerKundeDatensatz,
+			...(istAnfrageKonflikt(e) ? { endgueltig: true } : {}),
+		};
+	}
+
+	revalidatePath("/protected/reservierungen");
+	if (verkaufId.success) revalidatePath("/protected/verkaeufe");
+	return { success: true };
+}
 const {
 	updateAction: updateReservierungAction,
 	deleteAction: deleteReservierungAction,

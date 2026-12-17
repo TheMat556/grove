@@ -193,6 +193,7 @@ export function VerkaufForm({
 			verkauf ? "update" : "create",
 			reservierungAnlegen ? undefined : pruefeVerkaufFormular,
 		),
+		verkauf?.version,
 	);
 	const [zeilen, setZeilen] = useState<Zeile[]>(() =>
 		zeilenAusVerkauf(verkauf),

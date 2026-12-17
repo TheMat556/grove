@@ -39,7 +39,7 @@ export type ProduktFormValues = {
 
 type ProduktFormProps = {
 	mode: "create" | "edit";
-	produkt?: ProduktFormValues;
+	produkt?: ProduktFormValues & { version?: number };
 	onSuccess?: () => void;
 };
 
@@ -54,6 +54,7 @@ export function ProduktForm({ mode, produkt, onSuccess }: ProduktFormProps) {
 			mode === "create" ? "create" : "update",
 			pruefeMit(produktCreateSchema, produktFormInput),
 		),
+		mode === "edit" ? produkt?.version : undefined,
 	);
 
 	return (

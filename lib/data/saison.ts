@@ -1,3 +1,4 @@
+import type { SchreibOptionen } from "@/lib/data/anfrage-schutz";
 import { createCrud } from "@/lib/data/crud";
 import { saisonCreateSchema, saisonInsertSchema } from "@/lib/schemas/saison";
 
@@ -29,9 +30,14 @@ export function toFriendlySaisonError(error: unknown): Error {
 		: new Error("Saison konnte nicht gespeichert werden.");
 }
 
-export async function createSaison(input: Parameters<typeof crud.create>[0]) {
+export async function createSaison(
+	input: Parameters<typeof crud.create>[0],
+	optionen?: SchreibOptionen,
+) {
 	try {
-		return await crud.create(input);
+		return optionen
+			? await crud.create(input, optionen)
+			: await crud.create(input);
 	} catch (error) {
 		throw toFriendlySaisonError(error);
 	}
@@ -40,9 +46,12 @@ export async function createSaison(input: Parameters<typeof crud.create>[0]) {
 export async function updateSaison(
 	id: string,
 	input: Parameters<typeof crud.update>[1],
+	optionen?: SchreibOptionen,
 ) {
 	try {
-		return await crud.update(id, input);
+		return optionen
+			? await crud.update(id, input, optionen)
+			: await crud.update(id, input);
 	} catch (error) {
 		throw toFriendlySaisonError(error);
 	}

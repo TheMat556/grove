@@ -3,9 +3,10 @@
  * asynchronen Speichern wird der Request hier eingetragen und nach der
  * Bestätigung des Servers wieder entfernt. Wurde die PWA während des
  * Speicherns geschlossen, bevor die Antwort ankam, wiederholt der
- * Speicher-Manager die Einträge beim nächsten Öffnen – der Server erkennt
- * am $schluessel bereits ausgeführte Writes und überspringt sie
- * (Idempotenz, siehe lib/data/anfrage-journal.ts).
+ * Speicher-Manager die Einträge beim nächsten Öffnen. Jeder Schreibvorgang
+ * trägt den $schluessel und (beim Update) die geladene Version am Datensatz:
+ * Ein Replay desselben Schlüssels liefert den vorhandenen Datensatz, eine
+ * veraltete Version wird als Konflikt abgelehnt (siehe lib/data/anfrage-schutz.ts).
  *
  * Jeder Eintrag liegt unter einem eigenen Schlüssel: Zwei Tabs, die
  * gleichzeitig speichern, überschreiben sich so nicht gegenseitig (ein

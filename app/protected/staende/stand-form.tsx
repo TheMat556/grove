@@ -37,6 +37,7 @@ export function StandForm({ mode, stand, onSuccess }: StandFormProps) {
 			mode === "create" ? "create" : "update",
 			pruefeMit(standMitStandortSchema, standMitStandortFormInput),
 		),
+		mode === "edit" ? stand?.version : undefined,
 	);
 
 	return (

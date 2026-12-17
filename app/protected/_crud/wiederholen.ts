@@ -48,10 +48,11 @@ function istEntity(entity: string): entity is EntityName {
 
 /**
  * Wiederholt einen journaisten Formular-Request nach einem App-(Re)Start.
- * Die aufgerufene Action validiert selbst und beansprucht den $schluessel:
- * Hat der Server den Write bereits ausgeführt (die Antwort ging z. B. beim
- * Schließen der PWA verloren), kehrt sie als Erfolg zurück, ohne zu
- * duplizieren.
+ * Die aufgerufene Action validiert selbst. Der $schluessel und die erwartete
+ * Version stecken in den journaisten Feldern: Hat der Server den Write bereits
+ * ausgeführt (die Antwort ging z. B. beim Schließen der PWA verloren), findet
+ * die Action den Datensatz über den Schlüssel und kehrt als Erfolg zurück,
+ * ohne zu duplizieren. Eine inzwischen veraltete Version wird abgelehnt.
  */
 export async function wiederholeAnfrageAction(eintrag: {
 	entity: string;

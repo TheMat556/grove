@@ -86,4 +86,17 @@ describe("useServerForm", () => {
 		expect(pruefen).toHaveBeenCalledTimes(1);
 		expect(action).toHaveBeenCalledTimes(2);
 	});
+
+	it("sendet die erwartete Bearbeitungsversion mit dem FormData", async () => {
+		const action = vi.fn().mockResolvedValue({ success: true });
+		const { result } = renderHook(() =>
+			useServerForm<TestState>(action, {}, undefined, undefined, 7),
+		);
+
+		await act(async () => {
+			result.current.submit(new FormData());
+		});
+
+		expect((action.mock.calls[0][1] as FormData).get("$version")).toBe("7");
+	});
 });

@@ -1,4 +1,8 @@
 import { cache } from "react";
+import {
+	AnfrageKonfliktError,
+	type SchreibOptionen,
+} from "@/lib/data/anfrage-schutz";
 import { createCrud } from "@/lib/data/crud";
 import { ladeAlleSeiten } from "@/lib/data/pagination";
 import { getCurrentProfilId } from "@/lib/data/session";
@@ -25,6 +29,7 @@ const crud = createCrud({
 export async function createVerkaufMitPositionen(
 	kopf: Omit<Parameters<typeof crud.create>[0], "profil_id" | "verkauft_am">,
 	positionen: VerkaufFormInput["positionen"],
+	optionen: SchreibOptionen = {},
 ): Promise<Tables<"tb_verkauf">> {
 	const supabase = await createClient();
 
@@ -39,9 +44,18 @@ export async function createVerkaufMitPositionen(
 	const { data, error } = await supabase.rpc("create_verkauf_mit_positionen", {
 		p_verkauf: kopfMitSession,
 		p_positionen: positionen,
+		...(optionen.schluessel ? { p_schluessel: optionen.schluessel } : {}),
 	});
 
 	if (error) {
+		if (optionen.schluessel && error.code === "23505") {
+			const { data: vorhanden, error: leseFehler } = await supabase
+				.from(TABLE)
+				.select("*")
+				.eq("erstellt_schluessel", optionen.schluessel)
+				.maybeSingle();
+			if (!leseFehler && vorhanden) return vorhanden;
+		}
 		throw new Error(`Verkauf konnte nicht angelegt werden: ${error.message}`);
 	}
 
@@ -67,15 +81,23 @@ export async function updateVerkaufMitPositionen(
 	id: string,
 	kopf: Pick<Tables<"tb_verkauf">, "stand_id" | "aktion_bz" | "anmerkung">,
 	positionen: VerkaufFormInput["positionen"],
+	optionen: SchreibOptionen = {},
 ): Promise<Tables<"tb_verkauf">> {
 	const supabase = await createClient();
 	const { data, error } = await supabase.rpc("update_verkauf_mit_positionen", {
 		p_verkauf_id: id,
 		p_kopf: { ...kopf, preis_gesamt: preisGesamt(positionen) },
 		p_positionen: positionen,
+		...(optionen.schluessel ? { p_schluessel: optionen.schluessel } : {}),
+		...(optionen.version !== undefined ? { p_version: optionen.version } : {}),
 	});
 
 	if (error) {
+		if (error.message.includes("inzwischen geändert")) {
+			throw new AnfrageKonfliktError(
+				"Verkauf wurde inzwischen geändert. Bitte neu laden.",
+			);
+		}
 		throw new Error(
 			`Verkauf konnte nicht aktualisiert werden: ${error.message}`,
 		);

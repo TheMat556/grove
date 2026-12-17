@@ -1,5 +1,6 @@
 "use server";
 
+import type { SchreibOptionen } from "@/lib/data/anfrage-schutz";
 import { createProfilMitAuth, updateProfil } from "@/lib/data/profil";
 import { getCurrentProfil } from "@/lib/data/session";
 import {
@@ -29,7 +30,7 @@ const { createAction: createProfilAction, updateAction: updateProfilAction } =
 		},
 		// Admins dürfen alles, Mitarbeitende nur sich selbst. Die Rolle geht
 		// nur für Admins durch (DB-Trigger prüft zusätzlich).
-		update: async (id, input) => {
+		update: async (id, input, optionen?: SchreibOptionen) => {
 			const current = await getCurrentProfil();
 			if (current.rolle !== "admin" && current.id !== id) {
 				throw new Error("Keine Berechtigung.");
@@ -37,7 +38,9 @@ const { createAction: createProfilAction, updateAction: updateProfilAction } =
 			// Ohne Admin-Recht wird die Rolle verworfen statt vom Client übernommen.
 			const werte =
 				current.rolle === "admin" ? input : { ...input, rolle: undefined };
-			return updateProfil(id, werte);
+			return optionen
+				? updateProfil(id, werte, optionen)
+				: updateProfil(id, werte);
 		},
 		labels: { singular: "Profil" },
 		revalidatePath: "/protected/profile",

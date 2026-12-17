@@ -23,7 +23,7 @@ const initialState: SaisonFormState = {};
 
 type SaisonFormProps = {
 	mode: "create" | "edit";
-	saison?: Saison;
+	saison?: Saison & { version?: number };
 	onSuccess?: () => void;
 };
 
@@ -42,6 +42,7 @@ export function SaisonForm({ mode, saison, onSuccess }: SaisonFormProps) {
 				saisonFormInput,
 			),
 		),
+		mode === "edit" ? saison?.version : undefined,
 	);
 
 	return (

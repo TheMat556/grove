@@ -83,42 +83,33 @@ export type Database = {
 					},
 				];
 			};
-			tb_anfrage_journal: {
-				Row: {
-					abgeschlossen: boolean;
-					erstellt_am: string;
-					schluessel: string;
-				};
-				Insert: {
-					abgeschlossen?: boolean;
-					erstellt_am?: string;
-					schluessel: string;
-				};
-				Update: {
-					abgeschlossen?: boolean;
-					erstellt_am?: string;
-					schluessel?: string;
-				};
-				Relationships: [];
-			};
 			tb_einstellungen: {
 				Row: {
+					anfrage_schluessel: string | null;
+					erstellt_schluessel: string | null;
 					id: number;
 					sms_aktiv: boolean;
 					sms_uhrzeit: string;
 					sms_vorlauf_tage: number;
+					version: number;
 				};
 				Insert: {
+					anfrage_schluessel?: string | null;
+					erstellt_schluessel?: string | null;
 					id?: number;
 					sms_aktiv?: boolean;
 					sms_uhrzeit?: string;
 					sms_vorlauf_tage?: number;
+					version?: number;
 				};
 				Update: {
+					anfrage_schluessel?: string | null;
+					erstellt_schluessel?: string | null;
 					id?: number;
 					sms_aktiv?: boolean;
 					sms_uhrzeit?: string;
 					sms_vorlauf_tage?: number;
+					version?: number;
 				};
 				Relationships: [];
 			};
@@ -187,27 +178,36 @@ export type Database = {
 			tb_kunde: {
 				Row: {
 					adresse: string;
+					anfrage_schluessel: string | null;
+					erstellt_schluessel: string | null;
 					id: string;
 					ist_firma: boolean;
 					name: string;
 					plz: string;
 					telefon: string;
+					version: number;
 				};
 				Insert: {
 					adresse: string;
+					anfrage_schluessel?: string | null;
+					erstellt_schluessel?: string | null;
 					id?: string;
 					ist_firma: boolean;
 					name: string;
 					plz?: string;
 					telefon: string;
+					version?: number;
 				};
 				Update: {
 					adresse?: string;
+					anfrage_schluessel?: string | null;
+					erstellt_schluessel?: string | null;
 					id?: string;
 					ist_firma?: boolean;
 					name?: string;
 					plz?: string;
 					telefon?: string;
+					version?: number;
 				};
 				Relationships: [];
 			};
@@ -258,22 +258,31 @@ export type Database = {
 			};
 			tb_preisempfehlung: {
 				Row: {
+					anfrage_schluessel: string | null;
+					erstellt_schluessel: string | null;
 					id: string;
 					preis: number;
 					produkt_id: string;
 					saison_id: string;
+					version: number;
 				};
 				Insert: {
+					anfrage_schluessel?: string | null;
+					erstellt_schluessel?: string | null;
 					id?: string;
 					preis: number;
 					produkt_id: string;
 					saison_id: string;
+					version?: number;
 				};
 				Update: {
+					anfrage_schluessel?: string | null;
+					erstellt_schluessel?: string | null;
 					id?: string;
 					preis?: number;
 					produkt_id?: string;
 					saison_id?: string;
+					version?: number;
 				};
 				Relationships: [
 					{
@@ -294,24 +303,33 @@ export type Database = {
 			};
 			tb_produkt: {
 				Row: {
+					anfrage_schluessel: string | null;
 					art: string;
 					bezeichnung: string;
 					bis_cm: number;
+					erstellt_schluessel: string | null;
 					id: string;
+					version: number;
 					von_cm: number;
 				};
 				Insert: {
+					anfrage_schluessel?: string | null;
 					art?: string;
 					bezeichnung: string;
 					bis_cm: number;
+					erstellt_schluessel?: string | null;
 					id?: string;
+					version?: number;
 					von_cm: number;
 				};
 				Update: {
+					anfrage_schluessel?: string | null;
 					art?: string;
 					bezeichnung?: string;
 					bis_cm?: number;
+					erstellt_schluessel?: string | null;
 					id?: string;
+					version?: number;
 					von_cm?: number;
 				};
 				Relationships: [];
@@ -319,34 +337,45 @@ export type Database = {
 			tb_profil: {
 				Row: {
 					aktiv: boolean;
+					anfrage_schluessel: string | null;
 					erstellt_am: string;
+					erstellt_schluessel: string | null;
 					id: string;
 					name: string;
 					rolle: string;
 					telefon: string | null;
+					version: number;
 				};
 				Insert: {
 					aktiv?: boolean;
+					anfrage_schluessel?: string | null;
 					erstellt_am?: string;
+					erstellt_schluessel?: string | null;
 					id: string;
 					name: string;
 					rolle?: string;
 					telefon?: string | null;
+					version?: number;
 				};
 				Update: {
 					aktiv?: boolean;
+					anfrage_schluessel?: string | null;
 					erstellt_am?: string;
+					erstellt_schluessel?: string | null;
 					id?: string;
 					name?: string;
 					rolle?: string;
 					telefon?: string | null;
+					version?: number;
 				};
 				Relationships: [];
 			};
 			tb_reservierung: {
 				Row: {
+					anfrage_schluessel: string | null;
 					anmerkung: string | null;
 					anzahlungsbetrag: number | null;
+					erstellt_schluessel: string | null;
 					geplantes_datum: string;
 					id: string;
 					kunde_id: string;
@@ -356,10 +385,13 @@ export type Database = {
 					stand_id: string;
 					status: string;
 					versandart: string;
+					version: number;
 				};
 				Insert: {
+					anfrage_schluessel?: string | null;
 					anmerkung?: string | null;
 					anzahlungsbetrag?: number | null;
+					erstellt_schluessel?: string | null;
 					geplantes_datum: string;
 					id?: string;
 					kunde_id: string;
@@ -369,10 +401,13 @@ export type Database = {
 					stand_id: string;
 					status?: string;
 					versandart?: string;
+					version?: number;
 				};
 				Update: {
+					anfrage_schluessel?: string | null;
 					anmerkung?: string | null;
 					anzahlungsbetrag?: number | null;
+					erstellt_schluessel?: string | null;
 					geplantes_datum?: string;
 					id?: string;
 					kunde_id?: string;
@@ -382,6 +417,7 @@ export type Database = {
 					stand_id?: string;
 					status?: string;
 					versandart?: string;
+					version?: number;
 				};
 				Relationships: [
 					{
@@ -417,42 +453,60 @@ export type Database = {
 			tb_saison: {
 				Row: {
 					active: boolean;
+					anfrage_schluessel: string | null;
 					end_datum: string;
+					erstellt_schluessel: string | null;
 					id: string;
 					name: string;
 					start_datum: string;
+					version: number;
 				};
 				Insert: {
 					active?: boolean;
+					anfrage_schluessel?: string | null;
 					end_datum: string;
+					erstellt_schluessel?: string | null;
 					id?: string;
 					name: string;
 					start_datum: string;
+					version?: number;
 				};
 				Update: {
 					active?: boolean;
+					anfrage_schluessel?: string | null;
 					end_datum?: string;
+					erstellt_schluessel?: string | null;
 					id?: string;
 					name?: string;
 					start_datum?: string;
+					version?: number;
 				};
 				Relationships: [];
 			};
 			tb_stand: {
 				Row: {
+					anfrage_schluessel: string | null;
 					bezeichnung: string;
+					erstellt_schluessel: string | null;
 					id: string;
 					standort_id: string;
+					version: number;
 				};
 				Insert: {
+					anfrage_schluessel?: string | null;
 					bezeichnung: string;
+					erstellt_schluessel?: string | null;
 					id?: string;
 					standort_id: string;
+					version?: number;
 				};
 				Update: {
+					anfrage_schluessel?: string | null;
 					bezeichnung?: string;
+					erstellt_schluessel?: string | null;
 					id?: string;
 					standort_id?: string;
+					version?: number;
 				};
 				Relationships: [
 					{
@@ -497,28 +551,39 @@ export type Database = {
 			tb_standort: {
 				Row: {
 					adresse: string;
+					anfrage_schluessel: string | null;
+					erstellt_schluessel: string | null;
 					id: string;
 					ort: string;
 					plz: number;
+					version: number;
 				};
 				Insert: {
 					adresse: string;
+					anfrage_schluessel?: string | null;
+					erstellt_schluessel?: string | null;
 					id?: string;
 					ort: string;
 					plz: number;
+					version?: number;
 				};
 				Update: {
 					adresse?: string;
+					anfrage_schluessel?: string | null;
+					erstellt_schluessel?: string | null;
 					id?: string;
 					ort?: string;
 					plz?: number;
+					version?: number;
 				};
 				Relationships: [];
 			};
 			tb_verkauf: {
 				Row: {
 					aktion_bz: string | null;
+					anfrage_schluessel: string | null;
 					anmerkung: string | null;
+					erstellt_schluessel: string | null;
 					id: string;
 					preis_gesamt: number;
 					profil_id: string;
@@ -526,10 +591,13 @@ export type Database = {
 					saison_id: string;
 					stand_id: string;
 					verkauft_am: string;
+					version: number;
 				};
 				Insert: {
 					aktion_bz?: string | null;
+					anfrage_schluessel?: string | null;
 					anmerkung?: string | null;
+					erstellt_schluessel?: string | null;
 					id?: string;
 					preis_gesamt: number;
 					profil_id: string;
@@ -537,10 +605,13 @@ export type Database = {
 					saison_id: string;
 					stand_id: string;
 					verkauft_am?: string;
+					version?: number;
 				};
 				Update: {
 					aktion_bz?: string | null;
+					anfrage_schluessel?: string | null;
 					anmerkung?: string | null;
+					erstellt_schluessel?: string | null;
 					id?: string;
 					preis_gesamt?: number;
 					profil_id?: string;
@@ -548,6 +619,7 @@ export type Database = {
 					saison_id?: string;
 					stand_id?: string;
 					verkauft_am?: string;
+					version?: number;
 				};
 				Relationships: [
 					{
@@ -668,10 +740,16 @@ export type Database = {
 		};
 		Functions: {
 			create_reservierung_mit_verkauf: {
-				Args: { p_reservierung: Json; p_verkauf_id?: string };
+				Args: {
+					p_reservierung: Json;
+					p_schluessel?: string | null;
+					p_verkauf_id?: string;
+				};
 				Returns: {
+					anfrage_schluessel: string | null;
 					anmerkung: string | null;
 					anzahlungsbetrag: number | null;
+					erstellt_schluessel: string | null;
 					geplantes_datum: string;
 					id: string;
 					kunde_id: string;
@@ -681,6 +759,7 @@ export type Database = {
 					stand_id: string;
 					status: string;
 					versandart: string;
+					version: number;
 				};
 				SetofOptions: {
 					from: "*";
@@ -690,10 +769,16 @@ export type Database = {
 				};
 			};
 			create_verkauf_mit_positionen: {
-				Args: { p_positionen: Json; p_verkauf: Json };
+				Args: {
+					p_positionen: Json;
+					p_schluessel?: string | null;
+					p_verkauf: Json;
+				};
 				Returns: {
 					aktion_bz: string | null;
+					anfrage_schluessel: string | null;
 					anmerkung: string | null;
+					erstellt_schluessel: string | null;
 					id: string;
 					preis_gesamt: number;
 					profil_id: string;
@@ -701,6 +786,7 @@ export type Database = {
 					saison_id: string;
 					stand_id: string;
 					verkauft_am: string;
+					version: number;
 				};
 				SetofOptions: {
 					from: "*";
@@ -731,10 +817,18 @@ export type Database = {
 			};
 			fn_ist_admin: { Args: never; Returns: boolean };
 			update_verkauf_mit_positionen: {
-				Args: { p_kopf: Json; p_positionen: Json; p_verkauf_id: string };
+				Args: {
+					p_kopf: Json;
+					p_positionen: Json;
+					p_schluessel?: string | null;
+					p_verkauf_id: string;
+					p_version?: number | null;
+				};
 				Returns: {
 					aktion_bz: string | null;
+					anfrage_schluessel: string | null;
 					anmerkung: string | null;
+					erstellt_schluessel: string | null;
 					id: string;
 					preis_gesamt: number;
 					profil_id: string;
@@ -742,6 +836,7 @@ export type Database = {
 					saison_id: string;
 					stand_id: string;
 					verkauft_am: string;
+					version: number;
 				};
 				SetofOptions: {
 					from: "*";

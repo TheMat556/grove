@@ -32,6 +32,7 @@ type ProfilFormValues = {
 	rolle: string;
 	telefon: string | null;
 	aktiv: boolean;
+	version?: number;
 };
 
 type ProfilFormProps = {
@@ -66,6 +67,7 @@ export function ProfilForm({
 					pruefeMit(profilUpdateSchema, profilFormInput),
 				)
 			: undefined,
+		mode === "edit" ? profil?.version : undefined,
 	);
 	// Passwort wird beim Öffnen generiert und bleibt sichtbar – der Admin muss
 	// es der neuen Person weitergeben. Nach Erfolg gilt das gesendete Passwort;

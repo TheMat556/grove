@@ -100,6 +100,7 @@ export function ReservierungForm({
 					: pruefeReservierungFormular
 				: pruefeMit(reservierungInsertSchema, reservierungFormInput),
 		),
+		mode === "edit" ? reservierung?.version : undefined,
 	);
 	const [kundeId, setKundeId] = useState(reservierung?.kunde_id ?? "");
 	// Datum live validieren: nur der leere Fall; vergangene Tage sperrt der

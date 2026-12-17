@@ -23,7 +23,7 @@ const initialState: KundeFormState = {};
 
 type KundeFormProps = {
 	mode: "create" | "edit";
-	kunde?: Kunde;
+	kunde?: Kunde & { version?: number };
 	onSuccess?: () => void;
 };
 
@@ -43,6 +43,7 @@ export function KundeForm({ mode, kunde, onSuccess }: KundeFormProps) {
 			mode === "create" ? "create" : "update",
 			pruefeMit(kundeInsertSchema, kundeFormInput),
 		),
+		mode === "edit" ? kunde?.version : undefined,
 	);
 	const [werte, setWerte] = useState<KundeWerte>({
 		name: kunde?.name ?? "",

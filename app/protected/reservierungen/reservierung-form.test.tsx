@@ -332,7 +332,7 @@ describe("ReservierungForm", () => {
 		const formData = await gesendeteFormData();
 
 		// Hintergrund-Speichern: Der Schlüssel lässt Replays nach App-Neustart
-		// deduplizieren (beansprucheAnfrage auf dem Server).
+		// den Datensatz idempotent wiederfinden.
 		expect(String(formData.get("$schluessel"))).toMatch(
 			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
 		);
