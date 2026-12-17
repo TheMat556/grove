@@ -23,7 +23,11 @@ import type { EntityFormState, FormAktion } from "./entity-actions";
 import { wiederholeAnfrageAction } from "./wiederholen";
 
 type Status =
-	"laeuft" | "erfolgt" | "fehlgeschlagen" | "endgueltig" | "geparkt";
+	| "laeuft"
+	| "erfolgt"
+	| "fehlgeschlagen"
+	| "endgueltig"
+	| "geparkt";
 
 type SpeicherEintrag = {
 	schluessel: string;
